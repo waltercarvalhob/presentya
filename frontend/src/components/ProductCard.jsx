@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Art } from "../lib/art";
 import { useLoja } from "../lib/store";
 import { brl, OCC, RM } from "../lib/util";
@@ -6,6 +7,53 @@ import { Icon } from "./nav";
 
 const FL = { new: ["new", "Novidade"], hot: ["hot", "Mais vendido"], off: ["off", "Oferta"] };
 const semHover = typeof matchMedia !== "undefined" && matchMedia("(hover:none)").matches;
+
+const seta = (d) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d={d} /></svg>;
+
+/** Várias fotos do mesmo produto: setas, bolinhas, deslizar o dedo e tocar para ampliar. */
+function Galeria({ p }) {
+  const [n, setN] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const toque = useRef(null);
+  const total = p.fotos.length;
+  const ir = (d) => setN((x) => (x + d + total) % total);
+  const arrastar = {
+    onTouchStart: (e) => { toque.current = e.touches[0].clientX; },
+    onTouchEnd: (e) => {
+      const dx = e.changedTouches[0].clientX - (toque.current ?? e.changedTouches[0].clientX);
+      if (Math.abs(dx) > 40) ir(dx < 0 ? 1 : -1);
+      toque.current = null;
+    },
+  };
+  useEffect(() => {
+    if (!zoom) return;
+    const tecla = (e) => { if (e.key === "Escape") setZoom(false); if (e.key === "ArrowRight") ir(1); if (e.key === "ArrowLeft") ir(-1); };
+    addEventListener("keydown", tecla);
+    return () => removeEventListener("keydown", tecla);
+  }, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <img className="foto" src={p.fotos[n]} alt={`${p.name}, foto ${n + 1} de ${total}`} loading="lazy" {...arrastar}
+        onClick={() => setZoom(true)} style={{ cursor: "zoom-in" }} />
+      {/* Baixa a próxima foto antes, para a troca ser na hora. */}
+      <link rel="prefetch" href={p.fotos[(n + 1) % total]} />
+      <button type="button" className="gal-seta esq" onClick={() => ir(-1)} aria-label="Foto anterior">{seta("M15 6l-6 6 6 6")}</button>
+      <button type="button" className="gal-seta dir" onClick={() => ir(1)} aria-label="Próxima foto">{seta("M9 6l6 6-6 6")}</button>
+      <div className="gal-dots">{p.fotos.map((_, k) => <button type="button" key={k} className={k === n ? "on" : ""} onClick={() => setN(k)} aria-label={`Ver foto ${k + 1}`} />)}</div>
+      {/* Portal: o cartão inclina com o mouse (transform), o que prenderia a tela cheia dentro dele. */}
+      {zoom && createPortal(
+        <div className="gal-zoom" role="dialog" aria-modal="true" aria-label={`Fotos de ${p.name}`} onClick={(e) => e.target === e.currentTarget && setZoom(false)} {...arrastar}>
+          <img src={p.fotos[n]} alt={`${p.name}, foto ${n + 1} de ${total}`} />
+          <button type="button" className="gal-fechar" onClick={() => setZoom(false)} aria-label="Fechar">×</button>
+          <button type="button" className="gal-seta esq" onClick={() => ir(-1)} aria-label="Foto anterior">{seta("M15 6l-6 6 6 6")}</button>
+          <button type="button" className="gal-seta dir" onClick={() => ir(1)} aria-label="Próxima foto">{seta("M9 6l6 6-6 6")}</button>
+          <span className="gal-cont">{n + 1} / {total}</span>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 export default function ProductCard({ p, i = 0, className = "", ancora = false }) {
   const { wish, toggleWish, addCart, wa } = useLoja();
@@ -28,7 +76,7 @@ export default function ProductCard({ p, i = 0, className = "", ancora = false }
   return (
     <article className={"prod " + className} ref={ref} id={ancora ? "prod-" + p.id : undefined} onMouseMove={tilt} onMouseLeave={() => (ref.current.style.transform = "")}>
       <div className="art" style={{ background: p.bg, "--d": -(i % 4) * 1.1 + "s" }}>
-        <Art p={p} />
+        {p.fotos?.length > 1 ? <Galeria p={p} /> : <Art p={p} />}
         <div className="flags">
           {p.tags.map((t) => <span key={t} className={"flag " + FL[t][0]}>{FL[t][1]}</span>)}
           {p.perso && <span className="flag">Personalizável</span>}

@@ -25,7 +25,7 @@ public final class ProdutoDtos {
                              boolean maisVendido, boolean ativo, Long imagemId, String imagemUrl, String ilustracao,
                              String corFundo, String corA, String corB, Long categoriaId, String categoriaNome,
                              String categoriaSlug, Set<String> ocasioes, Set<String> publicos, int vendidos,
-                             Instant criadoEm, String codigoBarras) {
+                             Instant criadoEm, String codigoBarras, List<ImagemDTO> fotosExtras) {
         public static ProdutoDTO de(Produto p) {
             Categoria c = p.getCategoria();
             return new ProdutoDTO(p.getId(), p.getNome(), p.getDescricao(), p.getPreco(), p.getPrecoPromocional(),
@@ -34,7 +34,8 @@ public final class ProdutoDtos {
                     p.getIlustracao(), p.getCorFundo(), p.getCorA(), p.getCorB(),
                     c == null ? null : c.getId(), c == null ? null : c.getNome(), c == null ? null : c.getSlug(),
                     new TreeSet<>(p.getOcasioes()), new TreeSet<>(p.getPublicos()), p.getVendidos(), p.getCriadoEm(),
-                    p.getCodigoBarras());
+                    p.getCodigoBarras(),
+                    p.getFotosExtras().stream().map(id -> new ImagemDTO(id, "/api/imagens/" + id)).toList());
         }
     }
 
@@ -52,7 +53,8 @@ public final class ProdutoDtos {
             @Pattern(regexp = COR, message = "Cor inválida") String corB,
             Long categoriaId,
             Set<String> ocasioes, Set<String> publicos,
-            @Size(max = 200, message = "Código de barras muito longo") String codigoBarras) {}
+            @Size(max = 200, message = "Código de barras muito longo") String codigoBarras,
+            @Size(max = 9, message = "Máximo de 10 fotos por produto") List<Long> fotosExtrasIds) {}
 
     public record CategoriaDTO(Long id, String nome, String slug, Long paiId, int ordem, boolean ativo,
                                List<CategoriaDTO> filhas) {}

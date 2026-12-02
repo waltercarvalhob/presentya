@@ -91,6 +91,18 @@ public class CatalogoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagem não encontrada");
         }
         p.setImagemId(req.imagemId());
+        // null = tela antiga que não conhece a galeria: mantém as fotos extras como estão.
+        if (req.fotosExtrasIds() != null) {
+            List<Long> extras = req.fotosExtrasIds().stream()
+                    .filter(f -> f != null && !f.equals(req.imagemId())).distinct().toList();
+            if (!extras.isEmpty() && req.imagemId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolha a foto principal");
+            }
+            if (imagens.countByIdIn(extras) != extras.size()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uma das fotos não foi encontrada");
+            }
+            p.setFotosExtras(extras);
+        }
         String codigo = req.codigoBarras() == null ? null : req.codigoBarras().strip();
         p.setCodigoBarras(codigo == null || codigo.isEmpty() ? null : codigo);
         if (req.ilustracao() != null && !req.ilustracao().isBlank()) p.setIlustracao(req.ilustracao());

@@ -3,7 +3,9 @@ package br.com.presentya.domain;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -27,6 +29,12 @@ public class Produto {
     private boolean maisVendido;
     private boolean ativo = true;
     private Long imagemId;
+    /** Fotos a mais (depois da principal), na ordem em que aparecem na galeria do produto. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "produto_foto", joinColumns = @JoinColumn(name = "produto_id"))
+    @OrderColumn(name = "posicao")
+    @Column(name = "imagem_id", nullable = false)
+    private List<Long> fotosExtras = new ArrayList<>();
     /** Código de barras (EAN/GTIN) ou conteúdo do QR Code da embalagem, lido pela câmera no cadastro. */
     @Column(length = 200)
     private String codigoBarras;
@@ -79,6 +87,8 @@ public class Produto {
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
     public Long getImagemId() { return imagemId; }
     public void setImagemId(Long imagemId) { this.imagemId = imagemId; }
+    public List<Long> getFotosExtras() { return fotosExtras; }
+    public void setFotosExtras(List<Long> fotos) { fotosExtras.clear(); if (fotos != null) fotosExtras.addAll(fotos); }
     public String getCodigoBarras() { return codigoBarras; }
     public void setCodigoBarras(String codigoBarras) { this.codigoBarras = codigoBarras; }
     public String getIlustracao() { return ilustracao; }

@@ -238,6 +238,19 @@ class PresentyaApiApplicationTests {
         mvc.perform(get("/api/admin/produtos/codigo").param("valor", "PRESENTYA-CANECA-01"))
                 .andExpect(status().isUnauthorized());
 
+        // Galeria: foto principal + fotos extras, na ordem escolhida; foto inexistente é recusada.
+        String foto2 = mvc.perform(multipart("/api/admin/midias").file(new MockMultipartFile("arquivo", "g.png", "image/png", bytes))
+                .header("Authorization", admin)).andReturn().getResponse().getContentAsString();
+        Integer foto2Id = JsonPath.read(foto2, "$.id");
+        String galeria = "{\"nome\":\"Bolsa galeria\",\"preco\":99,\"ativo\":false,\"imagemId\":%d,\"fotosExtrasIds\":[%s]}";
+        mvc.perform(post("/api/admin/produtos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(galeria.formatted(fotoId, foto2Id + "," + fotoId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fotosExtras.length()").value(1))
+                .andExpect(jsonPath("$.fotosExtras[0].url").value("/api/imagens/" + foto2Id));
+        mvc.perform(post("/api/admin/produtos").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(galeria.formatted(fotoId, "999999"))).andExpect(status().isBadRequest());
+
         org.junit.jupiter.api.Assertions.assertEquals("07891234567895",
                 br.com.presentya.service.CodigoBarrasService.gtin("https://id.gs1.org/01/07891234567895/21/abc"));
         org.junit.jupiter.api.Assertions.assertNull(br.com.presentya.service.CodigoBarrasService.gtin("https://presentya.vercel.app"));

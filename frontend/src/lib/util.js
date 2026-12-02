@@ -39,6 +39,8 @@ export function produtoUI(d) {
     novo: new Date(d.criadoEm).getTime(),
     novidade: d.novidade,
     img: imagemUrl(d.imagemUrl),
+    // Galeria: foto principal primeiro, depois as extras (só existem se houver principal).
+    fotos: d.imagemUrl ? [d.imagemUrl, ...(d.fotosExtras || []).map((f) => f.url)].map(imagemUrl) : [],
     categoriaId: d.categoriaId,
     categoriaNome: d.categoriaNome,
     categoriaSlug: d.categoriaSlug,

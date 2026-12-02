@@ -58,6 +58,20 @@ export function LojaProvider({ children }) {
     }
   }, [carregar, sair]);
 
+  // App instalado e aba do navegador ficam abertos por dias: ao voltar para a loja, busca o catálogo de novo
+  // (produto cadastrado em outro aparelho aparece sem precisar fechar e abrir).
+  useEffect(() => {
+    let ultima = Date.now();
+    const voltar = () => {
+      if (document.visibilityState !== "visible" || Date.now() - ultima < 30_000) return;
+      ultima = Date.now();
+      carregar();
+    };
+    document.addEventListener("visibilitychange", voltar);
+    addEventListener("focus", voltar);
+    return () => { document.removeEventListener("visibilitychange", voltar); removeEventListener("focus", voltar); };
+  }, [carregar]);
+
   useEffect(() => gravar("py-wish", wish), [wish]);
   useEffect(() => gravar("py-cart", cart), [cart]);
 

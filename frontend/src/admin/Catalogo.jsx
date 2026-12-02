@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Topo } from "./Admin";
 import LeitorCodigo from "../components/LeitorCodigo";
 import { Art, ILUSTRACOES } from "../lib/art";
-import { api } from "../lib/api";
+import { api, imagemUrl } from "../lib/api";
 import { useLoja } from "../lib/store";
 import { brl, OCC, PARA, produtoUI } from "../lib/util";
 
@@ -16,10 +16,26 @@ const CORES = {
 const VAZIO = {
   nome: "", descricao: "", preco: "", precoPromocional: "", estoque: "", personalizavel: false, novidade: true, maisVendido: false, ativo: true,
   imagemId: null, imagemUrl: null, ilustracao: "box", corFundo: "var(--rose-soft)", corA: "var(--rose)", corB: "var(--gold-bright)",
-  categoriaId: "", ocasioes: [], publicos: [], codigoBarras: "",
+  categoriaId: "", ocasioes: [], publicos: [], codigoBarras: "", fotosExtras: [],
 };
 
-const paraEdicao = (d) => ({ ...VAZIO, ...d, precoPromocional: d.precoPromocional ?? "", estoque: d.estoque ?? "", categoriaId: d.categoriaId || "", codigoBarras: d.codigoBarras || "" });
+const MAX_FOTOS = 10;
+
+/** Foto do celular costuma ter 4–8 MB: reduz para 1600 px em JPEG antes de enviar (sobe mais rápido e ocupa menos o banco). */
+async function reduzirFoto(arquivo) {
+  if (!/^image\/(jpeg|png|webp)$/.test(arquivo.type) || arquivo.size < 400_000) return arquivo;
+  try {
+    const bmp = await createImageBitmap(arquivo, { imageOrientation: "from-image" });
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+    return blob && blob.size < arquivo.size ? new File([blob], arquivo.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : arquivo;
+  } catch { return arquivo; }
+}
+
+const paraEdicao = (d) => ({ ...VAZIO, ...d, precoPromocional: d.precoPromocional ?? "", estoque: d.estoque ?? "", categoriaId: d.categoriaId || "", codigoBarras: d.codigoBarras || "", fotosExtras: d.fotosExtras || [] });
 
 /** Procura o código no catálogo e nas bases públicas (nome, descrição e foto). */
 const consultarCodigo = (codigo) => api("/api/admin/produtos/codigo?valor=" + encodeURIComponent(codigo));
@@ -74,20 +90,43 @@ function FormProduto({ inicial, categorias, fechar, salvo, abrir }) {
   const set = (k) => (e) => setD({ ...d, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const marca = (k, v) => setD({ ...d, [k]: d[k].includes(v) ? d[k].filter((x) => x !== v) : [...d[k], v] });
 
-  const enviarFoto = async (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const form = new FormData();
-    form.append("arquivo", f);
-    try { const r = await api("/api/admin/imagens", { method: "POST", form }); setD({ ...d, imagemId: r.id, imagemUrl: r.url }); }
-    catch (err) { toast(err.message); }
+  // Lista única de fotos: a primeira é a principal (vitrine), as outras formam a galeria.
+  const fotos = d.imagemId ? [{ id: d.imagemId, url: d.imagemUrl }, ...d.fotosExtras] : [];
+  const comFotos = (x, lista) => ({ ...x, imagemId: lista[0]?.id ?? null, imagemUrl: lista[0]?.url ?? null, fotosExtras: lista.slice(1) });
+  const mudarFotos = (fn) => setD((x) => comFotos(x, fn(x.imagemId ? [{ id: x.imagemId, url: x.imagemUrl }, ...x.fotosExtras] : [])));
+  const [subindo, setSubindo] = useState(0);
+
+  const enviarFotos = async (e) => {
+    const escolhidas = [...e.target.files];
+    e.target.value = "";
+    const vagas = MAX_FOTOS - fotos.length;
+    if (!escolhidas.length) return;
+    if (escolhidas.length > vagas) toast(`Máximo de ${MAX_FOTOS} fotos por produto: ${vagas > 0 ? `enviando só ${vagas}` : "remova alguma antes"}`);
+    for (const f of escolhidas.slice(0, Math.max(0, vagas))) {
+      setSubindo((n) => n + 1);
+      try {
+        const form = new FormData();
+        form.append("arquivo", await reduzirFoto(f));
+        const r = await api("/api/admin/imagens", { method: "POST", form });
+        mudarFotos((l) => (l.length < MAX_FOTOS ? [...l, { id: r.id, url: r.url }] : l));
+      } catch (err) { toast(err.message); }
+      finally { setSubindo((n) => n - 1); }
+    }
   };
+  const tirar = (k) => mudarFotos((l) => l.filter((_, i) => i !== k));
+  const principal = (k) => mudarFotos((l) => [l[k], ...l.filter((_, i) => i !== k)]);
+  const mover = (k, dir) => mudarFotos((l) => {
+    const j = k + dir;
+    if (j < 0 || j >= l.length) return l;
+    const n = [...l]; [n[k], n[j]] = [n[j], n[k]]; return n;
+  });
 
   const salvar = async (e) => {
     e.preventDefault();
     setErro(null); setEnviando(true);
     const num = (v) => (v === "" || v == null ? null : Number(String(v).replace(",", ".")));
-    const body = { ...d, preco: num(d.preco), precoPromocional: num(d.precoPromocional), estoque: d.estoque === "" ? null : parseInt(d.estoque, 10), categoriaId: d.categoriaId ? Number(d.categoriaId) : null };
+    if (subindo) { setErro("Espere as fotos terminarem de enviar."); setEnviando(false); return; }
+    const body = { ...d, fotosExtrasIds: d.fotosExtras.map((f) => f.id), preco: num(d.preco), precoPromocional: num(d.precoPromocional), estoque: d.estoque === "" ? null : parseInt(d.estoque, 10), categoriaId: d.categoriaId ? Number(d.categoriaId) : null };
     try {
       const r = await api(d.id ? `/api/admin/produtos/${d.id}` : "/api/admin/produtos", { method: d.id ? "PUT" : "POST", body });
       salvo(r);
@@ -129,17 +168,30 @@ function FormProduto({ inicial, categorias, fechar, salvo, abrir }) {
         <label>Para quem</label>
         <div className="check-grid">{Object.entries(PARA).map(([v, t]) => <label key={v}><input type="checkbox" checked={d.publicos.includes(v)} onChange={() => marca("publicos", v)} /> {t}</label>)}</div>
 
-        <label>Foto do produto</label>
-        <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap" }}>
-          <div className="preview-art" style={{ background: d.corFundo }}><Art p={prev} /></div>
-          <div style={{ display: "grid", gap: ".4rem" }}>
-            <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
-              <label className="btn btn-dark btn-sm">📷 Tirar foto<input hidden type="file" accept="image/*" capture="environment" onChange={enviarFoto} /></label>
-              <label className="btn btn-line btn-sm">Escolher arquivo<input hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={enviarFoto} /></label>
+        <label>Fotos do produto ({fotos.length} de {MAX_FOTOS})</label>
+        <div style={{ display: "grid", gap: ".6rem" }}>
+          {fotos.length ? (
+            <div className="fotos-adm">
+              {fotos.map((f, k) => (
+                <div key={f.id} className={"foto-adm" + (k === 0 ? " principal" : "")}>
+                  <img src={imagemUrl(f.url)} alt={`Foto ${k + 1}`} />
+                  <div className="acoes">
+                    {k > 0 && <button type="button" onClick={() => mover(k, -1)} aria-label="Mover para a esquerda" title="Mover para a esquerda">←</button>}
+                    {k < fotos.length - 1 && <button type="button" onClick={() => mover(k, 1)} aria-label="Mover para a direita" title="Mover para a direita">→</button>}
+                    <button type="button" onClick={() => tirar(k)} aria-label="Remover foto" title="Remover foto">×</button>
+                  </div>
+                  {k === 0 ? <span className="rot">Principal</span>
+                    : <button type="button" className="rot" style={{ border: 0, cursor: "pointer", background: "rgba(255,255,255,.9)" }} onClick={() => principal(k)}>Tornar principal</button>}
+                </div>
+              ))}
             </div>
-            {d.imagemId && <button type="button" className="mini-btn" onClick={() => setD({ ...d, imagemId: null, imagemUrl: null })}>Remover foto (usar ilustração)</button>}
-            <small>JPG, PNG ou WEBP até 5 MB. Sem foto, a loja mostra a ilustração abaixo.</small>
+          ) : <div className="preview-art" style={{ background: d.corFundo }}><Art p={prev} /></div>}
+          <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", alignItems: "center" }}>
+            <label className="btn btn-dark btn-sm">📷 Tirar foto<input hidden type="file" accept="image/*" capture="environment" onChange={enviarFotos} disabled={fotos.length >= MAX_FOTOS} /></label>
+            <label className="btn btn-line btn-sm">Escolher fotos<input hidden type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" onChange={enviarFotos} disabled={fotos.length >= MAX_FOTOS} /></label>
+            {subindo > 0 && <small className="hand">Enviando {subindo} foto{subindo > 1 ? "s" : ""}…</small>}
           </div>
+          <small>Pode escolher várias de uma vez (frente, costas, lado, detalhe, por dentro). A <b>principal</b> aparece na vitrine; no site o cliente passa as outras com as setas ou deslizando o dedo e toca para ampliar. Fotos grandes são reduzidas sozinhas. Sem foto, a loja mostra a ilustração.</small>
         </div>
         <div className="row">
           <label>Ilustração<select value={d.ilustracao} onChange={set("ilustracao")}>{Object.entries(ILUSTRACOES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>

@@ -732,3 +732,27 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
 .prod.destaque{animation:destaque 2.4s var(--ease)}
 @keyframes destaque{0%,100%{box-shadow:0 0 0 0 transparent}15%,70%{box-shadow:0 0 0 4px var(--brand),0 18px 40px var(--shadow)}}
 @media (max-width:440px){.show-label{font-size:.8rem;gap:.5rem}.show-cta{display:none}}
+/* Galeria de fotos do produto */
+.gal-seta{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.88);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px var(--shadow);opacity:.9}
+.gal-seta svg{width:18px;height:18px;animation:none!important}
+.gal-seta.esq{left:.5rem}.gal-seta.dir{right:.5rem}
+.gal-seta:hover{opacity:1}
+.gal-dots{position:absolute;left:0;right:0;bottom:.55rem;z-index:2;display:flex;justify-content:center;gap:.35rem;pointer-events:none}
+.gal-dots button{pointer-events:auto;width:8px;height:8px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.65);box-shadow:0 0 0 1px rgba(0,0,0,.15);cursor:pointer}
+.gal-dots button.on{background:var(--brand);width:18px;border-radius:999px}
+.prod:hover .gal-dots,.prod:focus-within .gal-dots{opacity:0}
+.gal-zoom{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.9);display:grid;place-items:center;padding:3.5rem 3.2rem}
+.gal-zoom img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.gal-zoom .gal-seta{width:46px;height:46px}
+.gal-zoom .gal-seta.esq{left:.6rem}.gal-zoom .gal-seta.dir{right:.6rem}
+.gal-fechar{position:absolute;top:.8rem;right:.8rem;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:1.8rem;line-height:1;cursor:pointer}
+.gal-cont{position:absolute;bottom:1rem;left:50%;transform:translateX(-50%);color:#fff;font-size:.9rem;background:rgba(0,0,0,.5);padding:.25rem .7rem;border-radius:999px}
+@media (max-width:520px){.gal-zoom{padding:3.5rem .5rem}}
+/* Fotos do produto no painel */
+.fotos-adm{display:flex;gap:.6rem;flex-wrap:wrap}
+.foto-adm{position:relative;width:92px;height:92px;border-radius:10px;overflow:hidden;border:2px solid var(--line);background:var(--paper)}
+.foto-adm.principal{border-color:var(--brand)}
+.foto-adm img{width:100%;height:100%;object-fit:cover}
+.foto-adm .rot{position:absolute;left:0;right:0;bottom:0;background:var(--brand);color:var(--ink);font-size:.68rem;font-weight:700;text-align:center;padding:.1rem}
+.foto-adm .acoes{position:absolute;top:.2rem;right:.2rem;display:flex;gap:.2rem}
+.foto-adm .acoes button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.92);cursor:pointer;font-size:.8rem;line-height:1;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.2)}
