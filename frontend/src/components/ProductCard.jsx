@@ -55,14 +55,25 @@ function Galeria({ p }) {
       </>}
       {/* Portal: o cartão inclina com o mouse (transform), o que prenderia a tela cheia dentro dele. */}
       {zoom && createPortal(
-        <div className="gal-zoom" role="dialog" aria-modal="true" aria-label={`Fotos de ${p.name}`} onClick={(e) => e.target === e.currentTarget && setZoom(false)} {...arrastar}>
-          <img src={p.fotos[n]} alt={`${p.name}, foto ${n + 1} de ${total}`} />
-          <button type="button" className="gal-fechar" onClick={() => setZoom(false)} aria-label="Fechar">×</button>
-          {varias && <>
-            <button type="button" className="gal-seta esq" onClick={() => ir(-1)} aria-label="Foto anterior">{seta("M15 6l-6 6 6 6")}</button>
-            <button type="button" className="gal-seta dir" onClick={() => ir(1)} aria-label="Próxima foto">{seta("M9 6l6 6-6 6")}</button>
-          </>}
-          <span className="gal-cont">{p.name}{varias ? ` · ${n + 1} / ${total}` : ""}</span>
+        <div className="gal-zoom" role="dialog" aria-modal="true" aria-label={`Fotos de ${p.name}`} onClick={(e) => e.target === e.currentTarget && setZoom(false)}>
+          <figure className="gal-box">
+            <div className="gal-palco" {...(varias ? arrastar : {})}>
+              <img src={p.fotos[n]} alt={`${p.name}, foto ${n + 1} de ${total}`} />
+              {varias && <>
+                <button type="button" className="gal-seta esq" onClick={() => ir(-1)} aria-label="Foto anterior">{seta("M15 6l-6 6 6 6")}</button>
+                <button type="button" className="gal-seta dir" onClick={() => ir(1)} aria-label="Próxima foto">{seta("M9 6l6 6-6 6")}</button>
+              </>}
+            </div>
+            <figcaption className="gal-legenda"><b>{p.name}</b>{varias && <span>{n + 1} / {total}</span>}</figcaption>
+            {varias && (
+              <div className="gal-minis">
+                {p.fotos.map((f, k) => (
+                  <button type="button" key={k} className={k === n ? "on" : ""} onClick={() => setN(k)} aria-label={`Ver foto ${k + 1}`}><img src={f} alt="" loading="lazy" /></button>
+                ))}
+              </div>
+            )}
+            <button type="button" className="gal-fechar" onClick={() => setZoom(false)} aria-label="Fechar">×</button>
+          </figure>
         </div>,
         document.body,
       )}
