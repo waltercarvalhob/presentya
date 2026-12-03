@@ -790,3 +790,6 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
   .gal-zoom .gal-palco img{max-height:calc(100vh - 80px);max-height:calc(100dvh - 80px)}
   .gal-zoom .gal-fechar{top:6px;right:6px;width:36px;height:36px}
 }
+/* Fotos dos produtos inteiras no cartão (sem cortar alças, tampas, laterais) */
+.prod .art>img.foto{object-fit:contain;background:var(--paper)}
+.mini .art>img.foto,.wl-item .art>img.foto{object-fit:contain;background:var(--paper)}
