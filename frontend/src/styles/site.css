@@ -756,3 +756,7 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
 .foto-adm .rot{position:absolute;left:0;right:0;bottom:0;background:var(--brand);color:var(--ink);font-size:.68rem;font-weight:700;text-align:center;padding:.1rem}
 .foto-adm .acoes{position:absolute;top:.2rem;right:.2rem;display:flex;gap:.2rem}
 .foto-adm .acoes button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(255,255,255,.92);cursor:pointer;font-size:.8rem;line-height:1;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+/* Lupa: toda foto de produto amplia ao clicar */
+.gal-lupa{position:absolute;right:.7rem;top:3.6rem;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:var(--ink);display:grid;place-items:center;cursor:zoom-in;box-shadow:0 4px 12px var(--shadow)}
+.gal-lupa svg{width:19px;height:19px;animation:none!important}
+.gal-cont{max-width:calc(100% - 2rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
