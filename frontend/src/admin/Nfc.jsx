@@ -76,6 +76,8 @@ export function PlacasNfc() {
     link: sp.get("link") ?? "",
   });
   const [bloquear, setBloquear] = useState(false);
+  // Placa combinada: QR impresso + adesivo NFC colado atrás (encostar OU apontar a câmera).
+  const [comNfc, setComNfc] = useState(true);
   const [estado, setEstado] = useState(null); // { tipo: "aguardando" | "ok" | "erro", texto }
   const [qrLink, setQrLink] = useState("");
   const [qrPagina, setQrPagina] = useState("");
@@ -106,15 +108,17 @@ body{font-family:Poppins,Arial,sans-serif;display:grid;place-items:center;min-he
 .marca{font-size:13mm;font-weight:800;letter-spacing:-.5mm;line-height:1}
 .marca small{display:block;font-size:3mm;font-weight:600;letter-spacing:.6mm;margin-top:1.5mm}
 h1{font-size:6.2mm;line-height:1.2;font-weight:800}
-.qr{background:#fff;border-radius:5mm;padding:3mm;width:70mm;height:70mm}
+.qr{position:relative;background:#fff;border-radius:5mm;padding:3mm;width:70mm;height:70mm}
 .qr img{width:100%;height:100%;display:block}
-p{font-size:3.6mm;font-weight:600}
+.selo{position:absolute;right:-5mm;top:-5mm;width:15mm;height:15mm;border-radius:50%;background:#111;color:#F2C200;display:grid;place-items:center;border:1mm solid #F2C200}
+.selo svg{width:9mm;height:9mm}
+p{font-size:3.6mm;font-weight:600;line-height:1.35}
 @media print{body{background:none}}
 </style></head><body><div class="placa">
 <div class="marca">presentYá<small>ESTILO • CRIATIVIDADE</small></div>
 <h1>${esc(CHAMADAS[f.destino])}</h1>
-<div class="qr"><img src="${qrLink}" alt="QR Code"></div>
-<p>Aponte a câmera do celular para o código</p>
+<div class="qr"><img src="${qrLink}" alt="QR Code">${comNfc ? `<span class="selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg></span>` : ""}</div>
+<p>${comNfc ? "Encoste o celular no código<br>ou aponte a câmera" : "Aponte a câmera do celular para o código"}</p>
 </div><script>document.querySelector("img").onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
     w.document.close();
   };
@@ -194,8 +198,14 @@ p{font-size:3.6mm;font-weight:600}
 
         {qrLink && (
           <div className="form">
-            <h3>2. Placa com QR Code (substitui a placa NFC)</h3>
-            <p>Faz <b>o mesmo que a placa NFC</b>, e funciona em <b>qualquer celular</b> (Android e iPhone): o cliente só aponta a câmera. Não precisa de placa nem de NFC ligado.</p>
+            <h3>2. Imprimir a placa</h3>
+            <label className="nfc-check"><input type="checkbox" checked={comNfc} onChange={(e) => setComNfc(e.target.checked)} />
+              <span><b>Placa combinada: QR Code + adesivo NFC atrás</b> (recomendado) — o cliente <b>encosta o celular</b> ou <b>aponta a câmera</b>.</span></label>
+            <p style={{ color: "var(--muted)" }}>
+              {comNfc
+                ? <>Papel impresso sozinho não é sentido ao encostar: quem faz isso é o <b>chip NFC</b>. Cole um adesivo NFC (NTAG213, R$ 1–3 cada) <b>atrás do QR Code</b> e grave-o no passo 3. Os dois abrem o mesmo destino.</>
+                : <>Só QR Code: funciona em qualquer celular (Android e iPhone) apontando a câmera.</>}
+            </p>
             <div className="nfc-placa">
               <img className="nfc-qr" src={qrLink} alt={"QR Code que abre " + urlQr} width={240} height={240} />
               <div style={{ display: "grid", gap: ".6rem", alignContent: "start" }}>
@@ -209,7 +219,8 @@ p{font-size:3.6mm;font-weight:600}
         )}
 
         <div className="form">
-          <h3>3. Placa NFC (opcional)</h3>
+          <h3>3. {comNfc ? "Gravar o adesivo NFC da placa" : "Placa NFC (opcional)"}</h3>
+          {comNfc && <p style={{ color: "var(--muted)" }}>Grave o adesivo e depois cole-o atrás do QR Code impresso. Teste encostando um celular no código.</p>}
           {SUPORTA ? (
             <>
               <label className="nfc-check"><input type="checkbox" checked={bloquear} onChange={(e) => setBloquear(e.target.checked)} disabled={ocupado} />
