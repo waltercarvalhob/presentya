@@ -793,3 +793,7 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
 /* Fotos dos produtos inteiras no cartão (sem cortar alças, tampas, laterais) */
 .prod .art>img.foto{object-fit:contain;background:var(--paper)}
 .mini .art>img.foto,.wl-item .art>img.foto{object-fit:contain;background:var(--paper)}
+/* Placa de QR Code (substitui a placa NFC) */
+.nfc-placa{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}
+.nfc-placa .nfc-qr{background:#fff}
+.nfc details summary{cursor:pointer;font-weight:600}

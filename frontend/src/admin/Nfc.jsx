@@ -7,7 +7,7 @@ import { useLoja } from "../lib/store";
 import { waLink } from "../lib/util";
 
 // Gravação de placas NFC pelo navegador (Web NFC): só existe no Chrome para Android.
-const SITE = location.protocol === "https:" ? location.origin : "https://presentya.vercel.app";
+const SITE = location.protocol === "https:" ? location.origin : "https://presentya.netlify.app";
 const UA = navigator.userAgent;
 const IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/.test(UA);
@@ -23,10 +23,22 @@ const DESTINOS = {
   link: "Outro link",
 };
 
-function montarLink(f, config) {
-  const origem = "utm_source=nfc&utm_medium=placa&utm_campaign=" + encodeURIComponent(f.local.trim() || "loja");
+/** Frase grande impressa na placa de QR Code, conforme o destino. */
+const CHAMADAS = {
+  ofertas: "Receba as ofertas da loja no WhatsApp",
+  loja: "Conheça nossa loja virtual",
+  clube: "Entre para o Clube PresentYá",
+  instagram: "Siga a PresentYá no Instagram",
+  whatsapp: "Fale com a gente no WhatsApp",
+  google: "Avalie a PresentYá no Google",
+  link: "Aponte a câmera e confira",
+};
+
+/** meio: "nfc" (placa de encostar) ou "qr" (placa de apontar a câmera) — o destino é o mesmo; muda só a origem nos relatórios. */
+function montarLink(f, config, meio = "nfc") {
+  const origem = `utm_source=${meio}&utm_medium=placa&utm_campaign=` + encodeURIComponent(f.local.trim() || "loja");
   switch (f.destino) {
-    case "ofertas": return linkNfc().replace(location.origin, SITE);
+    case "ofertas": return linkNfc().replace(location.origin, SITE).replace("origem=nfc", "origem=" + meio);
     case "loja": return `${SITE}/?${origem}`;
     case "clube": return `${SITE}/cadastro?${origem}`;
     case "instagram": return `https://instagram.com/${(config.instagram || "presentya_").replace("@", "")}`;
@@ -70,13 +82,42 @@ export function PlacasNfc() {
   const operacao = useRef(null);
 
   const url = montarLink(f, config);
+  const urlQr = montarLink(f, config, "qr");
   const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
   const paginaNoCelular = `${SITE}/admin/nfc?` + new URLSearchParams(f).toString();
 
+  // QR em alta resolução: nítido mesmo impresso grande.
   useEffect(() => {
-    if (url) QRCode.toDataURL(url, { width: 360, margin: 2 }).then(setQrLink);
+    if (urlQr) QRCode.toDataURL(urlQr, { width: 1200, margin: 2, errorCorrectionLevel: "M" }).then(setQrLink);
     else setQrLink("");
-  }, [url]);
+  }, [urlQr]);
+
+  /** Abre a placa pronta (tamanho de cartão 10 × 15 cm) e chama a impressão. */
+  const imprimirPlaca = () => {
+    const w = open("", "_blank");
+    if (!w) { toast("Permita pop-ups deste site para imprimir"); return; }
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Placa QR Code PresentYá</title>
+<style>
+@page{size:100mm 150mm;margin:0}
+*{box-sizing:border-box;margin:0}
+body{font-family:Poppins,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;background:#eee}
+.placa{width:100mm;height:150mm;background:#F2C200;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9mm 8mm;text-align:center}
+.marca{font-size:13mm;font-weight:800;letter-spacing:-.5mm;line-height:1}
+.marca small{display:block;font-size:3mm;font-weight:600;letter-spacing:.6mm;margin-top:1.5mm}
+h1{font-size:6.2mm;line-height:1.2;font-weight:800}
+.qr{background:#fff;border-radius:5mm;padding:3mm;width:70mm;height:70mm}
+.qr img{width:100%;height:100%;display:block}
+p{font-size:3.6mm;font-weight:600}
+@media print{body{background:none}}
+</style></head><body><div class="placa">
+<div class="marca">presentYá<small>ESTILO • CRIATIVIDADE</small></div>
+<h1>${esc(CHAMADAS[f.destino])}</h1>
+<div class="qr"><img src="${qrLink}" alt="QR Code"></div>
+<p>Aponte a câmera do celular para o código</p>
+</div><script>document.querySelector("img").onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+    w.document.close();
+  };
   useEffect(() => {
     if (!SUPORTA && !IOS) QRCode.toDataURL(paginaNoCelular, { width: 280, margin: 2 }).then(setQrPagina);
   }, [paginaNoCelular]);
@@ -125,7 +166,7 @@ export function PlacasNfc() {
   const ocupado = estado?.tipo === "aguardando";
   return (
     <>
-      <Topo titulo="Placas NFC" />
+      <Topo titulo="Placas QR Code / NFC" />
       <div className="nfc">
         <form className="form" onSubmit={(e) => e.preventDefault()}>
           <h3>1. O que a placa vai abrir</h3>
@@ -151,8 +192,24 @@ export function PlacasNfc() {
             : <div className="alert">Cole um link válido, começando com https://</div>}
         </form>
 
+        {qrLink && (
+          <div className="form">
+            <h3>2. Placa com QR Code (substitui a placa NFC)</h3>
+            <p>Faz <b>o mesmo que a placa NFC</b>, e funciona em <b>qualquer celular</b> (Android e iPhone): o cliente só aponta a câmera. Não precisa de placa nem de NFC ligado.</p>
+            <div className="nfc-placa">
+              <img className="nfc-qr" src={qrLink} alt={"QR Code que abre " + urlQr} width={240} height={240} />
+              <div style={{ display: "grid", gap: ".6rem", alignContent: "start" }}>
+                <b>{CHAMADAS[f.destino]}</b>
+                <button type="button" className="btn btn-gold" onClick={imprimirPlaca}>🖨️ Imprimir placa (10 × 15 cm)</button>
+                <a className="btn btn-line btn-sm" href={qrLink} download={`qr-presentya-${f.destino}.png`}>Baixar só o QR Code</a>
+                <small>Imprima em papel firme ou adesivo e cole no balcão, na vitrine ou na embalagem. Quanto maior, de mais longe a câmera lê.</small>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="form">
-          <h3>2. Gravar na placa</h3>
+          <h3>3. Placa NFC (opcional)</h3>
           {SUPORTA ? (
             <>
               <label className="nfc-check"><input type="checkbox" checked={bloquear} onChange={(e) => setBloquear(e.target.checked)} disabled={ocupado} />
@@ -172,22 +229,15 @@ export function PlacasNfc() {
           ) : ANDROID ? (
             <div className="alert">Abra esta página no <b>Google Chrome</b> para gravar a placa (outros navegadores do Android não têm NFC).</div>
           ) : (
-            <>
-              <p>O computador não tem NFC. <b>Aponte a câmera de um celular Android</b> para este código: a página abre no Chrome do celular já preenchida, pronta para gravar (entre com seu login do painel).</p>
-              {qrPagina && <img className="nfc-qr" src={qrPagina} alt="QR Code para abrir esta página no celular" width={220} height={220} />}
+            <details>
+              <summary>Só se você tiver uma placa NFC: gravar pelo celular</summary>
+              <p style={{ marginTop: ".6rem" }}>O computador não tem NFC. Para <b>gravar uma placa NFC</b>, aponte a câmera de um <b>celular Android</b> para o código abaixo: a página abre no Chrome do celular já preenchida (entre com seu login do painel).
+                <b> Este código não é para os clientes</b> — para eles, use a placa do passo 2.</p>
+              {qrPagina && <img className="nfc-qr" src={qrPagina} alt="QR Code para abrir esta página no celular" width={160} height={160} style={{ opacity: .85 }} />}
               <small>iPhone: copie o link e grave com o app NFC Tools.</small>
-            </>
+            </details>
           )}
         </div>
-
-        {qrLink && (
-          <div className="form">
-            <h3>3. QR Code para imprimir junto da placa</h3>
-            <p style={{ color: "var(--muted)" }}>Para quem estiver com o NFC desligado: o QR abre o mesmo link.</p>
-            <img className="nfc-qr" src={qrLink} alt={"QR Code de " + url} width={220} height={220} />
-            <a className="btn btn-line btn-sm" href={qrLink} download={`qr-presentya-${f.destino}.png`}>Baixar QR Code</a>
-          </div>
-        )}
       </div>
     </>
   );
