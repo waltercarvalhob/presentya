@@ -321,8 +321,11 @@ class PresentyaApiApplicationTests {
         Long id = ((Number) JsonPath.read(criada, "$.id")).longValue();
         mvc.perform(get("/api/ofertas")).andExpect(jsonPath("$[?(@.titulo==\"Agendada Natal\")]", hasSize(0)));
 
+        // Esvazia a fila deixada por outros testes (criados fora do horário de envio), para contar só esta oferta.
+        promocaoService.anunciarAgendadas();
+
         // A hora chegou: a agenda solta a oferta e marca como anunciada (uma vez só).
-        var o = ofertaRepository.findById(id).orElseThrow();
+        var o =ofertaRepository.findById(id).orElseThrow();
         o.setIniciaEm(agora.minusMinutes(1));
         ofertaRepository.save(o);
         org.junit.jupiter.api.Assertions.assertEquals(1, promocaoService.anunciarAgendadas());

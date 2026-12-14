@@ -201,8 +201,8 @@ public class PromocaoService {
         if (itens.isEmpty()) return false;
         String texto = String.join(" · ", itens.subList(0, Math.min(4, itens.size())))
                 + (itens.size() > 4 ? " e mais " + (itens.size() - 4) : "");
-        Long fotoId = vigentes.stream().map(Oferta::getImagemId).filter(java.util.Objects::nonNull).findFirst()
-                .orElse(promocao.stream().map(ProdutoDTO::imagemId).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+        Long fotoId = vigentes.stream().map(o -> o.getImagemId()).filter(java.util.Objects::nonNull).findFirst()
+                .orElse(promocao.stream().map(d -> d.imagemId()).filter(java.util.Objects::nonNull).findFirst().orElse(null));
         push.enviarParaTodos(new Notificacao("🎁 Ofertas de hoje na PresentYá", texto, "/ofertas", foto(fotoId)));
         mensageiro.divulgar("Ofertas de hoje", texto, fotoId, "☀️ Bom dia! Ofertas de hoje na PresentYá:");
         return true;

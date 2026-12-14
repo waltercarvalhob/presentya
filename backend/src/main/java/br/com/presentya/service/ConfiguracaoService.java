@@ -52,7 +52,7 @@ public class ConfiguracaoService {
     }
 
     public String valor(String chave) {
-        return repo.findById(chave).map(Configuracao::getValor).orElse(PADRAO.getOrDefault(chave, ""));
+        return repo.findById(chave).map(c -> c.getValor()).orElse(PADRAO.getOrDefault(chave, ""));
     }
 
     public BigDecimal decimal(String chave) {

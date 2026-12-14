@@ -1,6 +1,5 @@
 package br.com.presentya.config;
 
-import br.com.presentya.domain.Usuario;
 import br.com.presentya.repository.UsuarioRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.nio.charset.StandardCharsets;
@@ -65,7 +64,7 @@ public class SecurityConfig {
         // O perfil vem do banco a cada requisição: mudar o perfil ou desativar alguém vale na hora.
         JwtAuthenticationConverter conversor = new JwtAuthenticationConverter();
         conversor.setJwtGrantedAuthoritiesConverter(jwt -> usuarios.findById(Long.valueOf(jwt.getSubject()))
-                .filter(Usuario::isAtivo)
+                .filter(u -> u.isAtivo())
                 .<Collection<GrantedAuthority>>map(u -> List.of(new SimpleGrantedAuthority("ROLE_" + u.getPerfil().name())))
                 .orElse(List.of()));
 
@@ -99,7 +98,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource(@Value("${app.frontend-url}") String frontendUrl) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(Arrays.stream(frontendUrl.split(",")).map(String::trim).toList());
+        cors.setAllowedOrigins(Arrays.stream(frontendUrl.split(",")).map(s -> s.trim()).toList());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setMaxAge(3600L);

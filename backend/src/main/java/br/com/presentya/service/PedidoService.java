@@ -69,7 +69,7 @@ public class PedidoService {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (ItemRequest ir : req.itens()) {
             Produto prod = produtos.findById(ir.produtoId())
-                    .filter(Produto::isAtivo)
+                    .filter(item -> item.isAtivo())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Um dos produtos do carrinho não está mais disponível"));
             if (prod.getEstoque() != null) {
