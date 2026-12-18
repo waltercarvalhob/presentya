@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { Topo } from "./Admin";
 import { linkNfc } from "./Promocao";
 import { useLoja } from "../lib/store";
+import { desenharPlaca } from "../lib/placa";
 import { waLink } from "../lib/util";
 
 // Gravação de placas NFC pelo navegador (Web NFC): só existe no Chrome para Android.
@@ -15,6 +16,7 @@ const SUPORTA = "NDEFReader" in window;
 
 const DESTINOS = {
   ofertas: "Página de ofertas (abre o WhatsApp sozinha, igual ao cartaz)",
+  notificacoes: "Ativar notificações de ofertas no celular",
   loja: "Loja virtual (página inicial)",
   clube: "Cadastro no Clube PresentYá",
   instagram: "Seguir no Instagram",
@@ -26,6 +28,7 @@ const DESTINOS = {
 /** Frase grande impressa na placa de QR Code, conforme o destino. */
 const CHAMADAS = {
   ofertas: "Receba as ofertas da loja no WhatsApp",
+  notificacoes: "Ative e receba nossas ofertas no celular",
   loja: "Conheça nossa loja virtual",
   clube: "Entre para o Clube PresentYá",
   instagram: "Siga a PresentYá no Instagram",
@@ -39,6 +42,7 @@ function montarLink(f, config, meio = "nfc") {
   const origem = `utm_source=${meio}&utm_medium=placa&utm_campaign=` + encodeURIComponent(f.local.trim() || "loja");
   switch (f.destino) {
     case "ofertas": return linkNfc().replace(location.origin, SITE).replace("origem=nfc", "origem=" + meio);
+    case "notificacoes": return `${SITE}/ofertas?origem=${meio}`;
     case "loja": return `${SITE}/?${origem}`;
     case "clube": return `${SITE}/cadastro?${origem}`;
     case "instagram": return `https://instagram.com/${(config.instagram || "presentya_").replace("@", "")}`;
@@ -79,7 +83,7 @@ export function PlacasNfc() {
   // Placa combinada: QR impresso + adesivo NFC colado atrás (encostar OU apontar a câmera).
   const [comNfc, setComNfc] = useState(true);
   const [estado, setEstado] = useState(null); // { tipo: "aguardando" | "ok" | "erro", texto }
-  const [qrLink, setQrLink] = useState("");
+  const [placa, setPlaca] = useState("");
   const [qrPagina, setQrPagina] = useState("");
   const operacao = useRef(null);
 
@@ -88,38 +92,24 @@ export function PlacasNfc() {
   const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
   const paginaNoCelular = `${SITE}/admin/nfc?` + new URLSearchParams(f).toString();
 
-  // QR em alta resolução: nítido mesmo impresso grande.
   useEffect(() => {
-    if (urlQr) QRCode.toDataURL(urlQr, { width: 1200, margin: 2, errorCorrectionLevel: "M" }).then(setQrLink);
-    else setQrLink("");
-  }, [urlQr]);
+    let atual = true;
+    setPlaca("");
+    if (urlQr) {
+      desenharPlaca({ link: urlQr, chamada: CHAMADAS[f.destino], comNfc })
+        .then((png) => atual && setPlaca(png))
+        .catch(() => atual && toast("Não consegui montar a placa com este link"));
+    }
+    return () => { atual = false; };
+  }, [urlQr, f.destino, comNfc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Abre a placa pronta (tamanho de cartão 10 × 15 cm) e chama a impressão. */
+  /** Imprime exatamente a mesma imagem do download, em 10 × 15 cm. */
   const imprimirPlaca = () => {
     const w = open("", "_blank");
     if (!w) { toast("Permita pop-ups deste site para imprimir"); return; }
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Placa QR Code PresentYá</title>
-<style>
-@page{size:100mm 150mm;margin:0}
-*{box-sizing:border-box;margin:0}
-body{font-family:Poppins,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;background:#eee}
-.placa{width:100mm;height:150mm;background:#F2C200;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:9mm 8mm;text-align:center}
-.marca{font-size:13mm;font-weight:800;letter-spacing:-.5mm;line-height:1}
-.marca small{display:block;font-size:3mm;font-weight:600;letter-spacing:.6mm;margin-top:1.5mm}
-h1{font-size:6.2mm;line-height:1.2;font-weight:800}
-.qr{position:relative;background:#fff;border-radius:5mm;padding:3mm;width:70mm;height:70mm}
-.qr img{width:100%;height:100%;display:block}
-.selo{position:absolute;right:-5mm;top:-5mm;width:15mm;height:15mm;border-radius:50%;background:#111;color:#F2C200;display:grid;place-items:center;border:1mm solid #F2C200}
-.selo svg{width:9mm;height:9mm}
-p{font-size:3.6mm;font-weight:600;line-height:1.35}
-@media print{body{background:none}}
-</style></head><body><div class="placa">
-<div class="marca">presentYá<small>ESTILO • CRIATIVIDADE</small></div>
-<h1>${esc(CHAMADAS[f.destino])}</h1>
-<div class="qr"><img src="${qrLink}" alt="QR Code">${comNfc ? `<span class="selo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/></svg></span>` : ""}</div>
-<p>${comNfc ? "Encoste o celular no código<br>ou aponte a câmera" : "Aponte a câmera do celular para o código"}</p>
-</div><script>document.querySelector("img").onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+<style>@page{size:100mm 150mm;margin:0}*{margin:0}img{display:block;width:100mm;height:150mm}</style></head>
+<body><img alt="Placa" onload="setTimeout(()=>print(),200)" src="${placa}"></body></html>`);
     w.document.close();
   };
   useEffect(() => {
@@ -196,7 +186,7 @@ p{font-size:3.6mm;font-weight:600;line-height:1.35}
             : <div className="alert">Cole um link válido, começando com https://</div>}
         </form>
 
-        {qrLink && (
+        {urlQr && (
           <div className="form">
             <h3>2. Imprimir a placa</h3>
             <label className="nfc-check"><input type="checkbox" checked={comNfc} onChange={(e) => setComNfc(e.target.checked)} />
@@ -207,11 +197,12 @@ p{font-size:3.6mm;font-weight:600;line-height:1.35}
                 : <>Só QR Code: funciona em qualquer celular (Android e iPhone) apontando a câmera.</>}
             </p>
             <div className="nfc-placa">
-              <img className="nfc-qr" src={qrLink} alt={"QR Code que abre " + urlQr} width={240} height={240} />
+              {placa ? <img className="nfc-qr" src={placa} alt={"Placa com QR Code que abre " + urlQr} width={240} height={360} />
+                : <div className="nfc-qr" style={{ width: 240, height: 360 }} aria-busy="true" />}
               <div style={{ display: "grid", gap: ".6rem", alignContent: "start" }}>
                 <b>{CHAMADAS[f.destino]}</b>
-                <button type="button" className="btn btn-gold" onClick={imprimirPlaca}>🖨️ Imprimir placa (10 × 15 cm)</button>
-                <a className="btn btn-line btn-sm" href={qrLink} download={`qr-presentya-${f.destino}.png`}>Baixar só o QR Code</a>
+                <button type="button" className="btn btn-gold" disabled={!placa} onClick={imprimirPlaca}>🖨️ Imprimir placa (10 × 15 cm)</button>
+                {placa && <a className="btn btn-line" href={placa} download={`placa-presentya-${f.destino}.png`}>⬇️ Baixar placa (imagem PNG)</a>}
                 <small>Imprima em papel firme ou adesivo e cole no balcão, na vitrine ou na embalagem. Quanto maior, de mais longe a câmera lê.</small>
               </div>
             </div>
