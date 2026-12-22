@@ -297,8 +297,12 @@ export function Categorias() {
   const [filtroPai, setFiltroPai] = useState("");
   const [d, setD] = useState(NOVA());
   const [salvando, setSalvando] = useState(false);
+  const [erroLista, setErroLista] = useState(null);
 
-  const carregar = () => api("/api/admin/categorias").then(setLista).catch((e) => { setLista([]); toast(e.message); });
+  // Falha ao carregar (sem permissão, servidor reiniciando…) aparece na tela: não pode parecer que não há categorias.
+  const carregar = () => api("/api/admin/categorias")
+    .then((l) => { setErroLista(null); setLista(l); })
+    .catch((e) => { setErroLista(e.message || "Não foi possível carregar as categorias."); setLista((l) => l ?? []); });
   useEffect(() => {
     carregar();
     api("/api/admin/produtos").then(setProdutos).catch(() => {});
@@ -424,6 +428,12 @@ export function Categorias() {
         </div>
       </form>
 
+      {erroLista && (
+        <div className="alert" style={{ display: "flex", gap: ".8rem", alignItems: "center", flexWrap: "wrap", marginBottom: "1rem" }}>
+          <span>Não consegui carregar as categorias: {erroLista}</span>
+          <button className="btn btn-line btn-sm" onClick={carregar}>Tentar de novo</button>
+        </div>
+      )}
       {lista === null ? <p className="hand">Carregando…</p> : principal ? (
         <div className="tbl-wrap">
           <table className="tbl">
