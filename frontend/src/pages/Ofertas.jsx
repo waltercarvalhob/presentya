@@ -216,7 +216,7 @@ function PaginaOfertas({ busca }) {
   );
 }
 
-/** Receber as próximas ofertas no WhatsApp ou no Telegram: o robô da loja responde sozinho. */
+/** Receber as próximas ofertas no WhatsApp (o robô da loja responde sozinho) ou seguir no Instagram. */
 function ReceberNoCelular({ abrir = null, vez = "" }) {
   const { config } = useLoja();
   const instagram = (config.instagram || "").replace("@", "").trim();
@@ -236,14 +236,13 @@ function ReceberNoCelular({ abrir = null, vez = "" }) {
   if (!links?.whatsapp) return null;
   return (
     <div className="receber-card">
-      {abrindo && <p style={{ flexBasis: "100%" }}><b>Abrindo o {{ telegram: "Telegram", instagram: "Instagram" }[abrir] || "WhatsApp"}…</b> Se não abrir, toque no botão abaixo.</p>}
+      {abrindo && <p style={{ flexBasis: "100%" }}><b>Abrindo o {abrir === "instagram" ? "Instagram" : "WhatsApp"}…</b> Se não abrir, toque no botão abaixo.</p>}
       <div>
         <b>📲 Quer receber as próximas ofertas?</b>
         <p>Toque no botão e depois em <b>Enviar</b>: a PresentYá responde na hora com as ofertas, e as novas chegam sozinhas.{instagram && <> No Instagram, siga <b>@{instagram}</b> para ver as ofertas no seu feed.</>}</p>
       </div>
       <div className="receber-botoes">
         <a className="btn btn-wa" href={links.whatsapp} target="_blank" rel="noopener">{Icon.wa} Receber no WhatsApp</a>
-        {links.telegram && <a className="btn btn-dark" href={links.telegram} target="_blank" rel="noopener">✈️ Receber no Telegram</a>}
         {instagram && <a className="btn btn-line" href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener">{Icon.insta} Seguir no Instagram</a>}
       </div>
     </div>
