@@ -152,6 +152,8 @@ export default function Ofertas() {
 
 /** Receber as próximas ofertas no WhatsApp ou no Telegram: o robô da loja responde sozinho. */
 function ReceberNoCelular({ abrir }) {
+  const { config } = useLoja();
+  const instagram = (config.instagram || "").replace("@", "").trim();
   const [links, setLinks] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
   useEffect(() => { api("/api/canais").then(setLinks).catch(() => {}); }, []);
@@ -169,11 +171,12 @@ function ReceberNoCelular({ abrir }) {
       {abrindo && <p style={{ flexBasis: "100%" }}><b>Abrindo o {abrir === "telegram" ? "Telegram" : "WhatsApp"}…</b> Se não abrir, toque no botão abaixo.</p>}
       <div>
         <b>📲 Quer receber as próximas ofertas?</b>
-        <p>Toque no botão e depois em <b>Enviar</b>: a PresentYá responde na hora com as ofertas, e as novas chegam sozinhas.</p>
+        <p>Toque no botão e depois em <b>Enviar</b>: a PresentYá responde na hora com as ofertas, e as novas chegam sozinhas.{instagram && <> No Instagram, siga <b>@{instagram}</b> para ver as ofertas no seu feed.</>}</p>
       </div>
       <div className="receber-botoes">
         <a className="btn btn-wa" href={links.whatsapp} target="_blank" rel="noopener">{Icon.wa} Receber no WhatsApp</a>
         {links.telegram && <a className="btn btn-dark" href={links.telegram} target="_blank" rel="noopener">✈️ Receber no Telegram</a>}
+        {instagram && <a className="btn btn-line" href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener">📷 Seguir no Instagram</a>}
       </div>
     </div>
   );

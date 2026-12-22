@@ -27,7 +27,7 @@ const DESTINOS = {
 
 /** Frase grande impressa na placa de QR Code, conforme o destino. */
 const CHAMADAS = {
-  ofertas: "Receba as ofertas da loja no WhatsApp",
+  ofertas: "Receba as ofertas no WhatsApp e no Instagram",
   notificacoes: "Ative e receba nossas ofertas no celular",
   loja: "Conheça nossa loja virtual",
   clube: "Entre para o Clube PresentYá",
@@ -89,6 +89,7 @@ export function PlacasNfc() {
 
   const url = montarLink(f, config);
   const urlQr = montarLink(f, config, "qr");
+  const instagram = (config.instagram || "presentya_").replace("@", "").trim();
   const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) });
   const paginaNoCelular = `${SITE}/admin/nfc?` + new URLSearchParams(f).toString();
 
@@ -96,12 +97,12 @@ export function PlacasNfc() {
     let atual = true;
     setPlaca("");
     if (urlQr) {
-      desenharPlaca({ link: urlQr, chamada: CHAMADAS[f.destino], comNfc })
+      desenharPlaca({ link: urlQr, chamada: CHAMADAS[f.destino], comNfc, instagram: f.destino === "instagram" ? "" : instagram })
         .then((png) => atual && setPlaca(png))
         .catch(() => atual && toast("Não consegui montar a placa com este link"));
     }
     return () => { atual = false; };
-  }, [urlQr, f.destino, comNfc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [urlQr, f.destino, comNfc, instagram]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Imprime exatamente a mesma imagem do download, em 10 × 15 cm. */
   const imprimirPlaca = () => {
