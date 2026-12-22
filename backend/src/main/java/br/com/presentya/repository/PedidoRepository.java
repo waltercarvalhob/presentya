@@ -17,6 +17,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findTop200ByOrderByCriadoEmDesc();
     List<Pedido> findTop200ByStatusOrderByCriadoEmDesc(StatusPedido status);
     long countByStatus(StatusPedido status);
+    long countByUsuarioId(Long usuarioId);
 
     @Query("select coalesce(sum(p.total), 0) from Pedido p where p.status in :status")
     BigDecimal somarTotal(Collection<StatusPedido> status);

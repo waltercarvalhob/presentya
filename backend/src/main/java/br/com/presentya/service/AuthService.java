@@ -42,6 +42,30 @@ public class AuthService {
         return UsuarioDTO.de(criar(req.nome(), req.email(), req.senha(), req.telefone(), req.perfil()));
     }
 
+    /** Edição pelo administrador. Na própria conta, perfil e situação não mudam (para ninguém se trancar fora). */
+    @org.springframework.transaction.annotation.Transactional
+    public UsuarioDTO editar(Long id, br.com.presentya.dto.AdminDtos.EditarUsuarioRequest req, boolean propria) {
+        Usuario u = usuarios.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+        String email = req.email().trim().toLowerCase();
+        if (!email.equalsIgnoreCase(u.getEmail()) && usuarios.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail");
+        }
+        String senha = req.novaSenha() == null ? "" : req.novaSenha().strip();
+        if (!senha.isEmpty() && senha.length() < 6) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter de 6 a 72 caracteres");
+        }
+        if (propria && (req.perfil() != u.getPerfil() || Boolean.FALSE.equals(req.ativo()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Você não pode alterar o próprio perfil de acesso nem se desativar");
+        }
+        u.setNome(req.nome().trim());
+        u.setEmail(email);
+        u.setTelefone(req.telefone() == null || req.telefone().isBlank() ? null : req.telefone().trim());
+        u.setPerfil(req.perfil());
+        if (req.ativo() != null) u.setAtivo(req.ativo());
+        if (!senha.isEmpty()) u.setSenhaHash(senhas.encode(senha));
+        return UsuarioDTO.de(usuarios.save(u));
+    }
+
     private Usuario criar(String nome, String email, String senha, String telefone, Perfil perfil) {
         email = email.trim().toLowerCase();
         if (usuarios.existsByEmailIgnoreCase(email)) {

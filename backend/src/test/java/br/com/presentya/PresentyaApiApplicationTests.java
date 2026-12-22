@@ -359,4 +359,36 @@ class PresentyaApiApplicationTests {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/produtos/" + JsonPath.read(produto, "$.id"))
                 .header("Authorization", admin)).andExpect(status().isNoContent());
     }
+    @Test
+    void administradorEditaEExcluiUsuarios() throws Exception {
+        String admin = token("/api/auth/login", "{\"email\":\"admin@presentya.com.br\",\"senha\":\"Admin@2026\"}", 200);
+        var PUT = (java.util.function.Function<String, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>)
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders::put;
+        var DEL = (java.util.function.Function<String, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>)
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders::delete;
+        String criado = mvc.perform(post("/api/admin/usuarios").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Teste Edita\",\"email\":\"edita@exemplo.com\",\"senha\":\"123456\",\"perfil\":\"TECNICO\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        Number id = JsonPath.read(criado, "$.id");
+
+        // Edita nome, e-mail, telefone, perfil e senha; a nova senha passa a valer no login.
+        mvc.perform(PUT.apply("/api/admin/usuarios/" + id).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Teste Editado\",\"email\":\"Editado@Exemplo.com\",\"telefone\":\"(98) 99999-0000\",\"perfil\":\"USUARIO\",\"ativo\":true,\"novaSenha\":\"nova123\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Teste Editado"))
+                .andExpect(jsonPath("$.email").value("editado@exemplo.com")).andExpect(jsonPath("$.perfil").value("USUARIO"));
+        token("/api/auth/login", "{\"email\":\"editado@exemplo.com\",\"senha\":\"nova123\"}", 200);
+
+        // E-mail de outra conta é recusado; senha curta também.
+        mvc.perform(PUT.apply("/api/admin/usuarios/" + id).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"X\",\"email\":\"admin@presentya.com.br\",\"perfil\":\"USUARIO\"}")).andExpect(status().isConflict());
+        mvc.perform(PUT.apply("/api/admin/usuarios/" + id).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"X\",\"email\":\"editado@exemplo.com\",\"perfil\":\"USUARIO\",\"novaSenha\":\"123\"}")).andExpect(status().isBadRequest());
+
+        // Não exclui a própria conta; exclui a outra.
+        String lista = mvc.perform(get("/api/admin/usuarios").header("Authorization", admin)).andReturn().getResponse().getContentAsString();
+        Number meu = ((java.util.List<Number>) JsonPath.read(lista, "$[?(@.email==\"admin@presentya.com.br\")].id")).get(0);
+        mvc.perform(DEL.apply("/api/admin/usuarios/" + meu).header("Authorization", admin)).andExpect(status().isBadRequest());
+        mvc.perform(DEL.apply("/api/admin/usuarios/" + id).header("Authorization", admin)).andExpect(status().isNoContent());
+        mvc.perform(DEL.apply("/api/admin/usuarios/" + id).header("Authorization", admin)).andExpect(status().isNotFound());
+    }
 }

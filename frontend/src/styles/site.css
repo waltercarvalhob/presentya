@@ -799,3 +799,4 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
 .nfc details summary{cursor:pointer;font-weight:600}
 .nfc-passos{margin:0;padding-left:1.3rem;display:grid;gap:.55rem}
 .tbl tr.sel td{background:color-mix(in srgb,var(--brand) 22%,transparent)}
+.usu-filtros{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
