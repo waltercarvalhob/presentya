@@ -1,12 +1,12 @@
 # Plano gratuito do Render: a API dorme após 15 min sem visitas e leva ~50 s para acordar.
 # Este agendamento (gratuito no GitHub) acorda a API antes de a loja abrir e a mantém acordada
-# das 08:50 às 22:00 de São Luís (UTC-3), para quem encostar na placa NFC não esperar.
+# das 07:00 à meia-noite de São Luís (UTC-3), para quem encostar na placa NFC não esperar.
 name: Manter a API acordada
 on:
   schedule:
-    - cron: "50-59/10 11 * * *"   # 08:50 em São Luís
-    - cron: "*/10 12-23 * * *"     # 09:00 às 20:59
-    - cron: "*/10 0 * * *"         # 21:00 às 21:59
+    - cron: "40,50 9 * * *"        # 06:40 e 06:50 em São Luís: já acordada às 07:00
+    - cron: "*/10 10-23 * * *"     # 07:00 às 20:59
+    - cron: "*/10 0-2 * * *"       # 21:00 às 23:59
   workflow_dispatch:
 jobs:
   cutucar:
