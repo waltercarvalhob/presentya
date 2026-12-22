@@ -22,7 +22,7 @@ export function AdminLayout() {
           <NavLink to="/admin/pedidos">Pedidos</NavLink>
           <NavLink to="/admin/produtos">Produtos</NavLink>
           <NavLink to="/admin/nfc">Placas QR / NFC</NavLink>
-          {admin && <NavLink to="/admin/categorias">Categorias</NavLink>}
+          <NavLink to="/admin/categorias">Categorias</NavLink>
           {admin && <NavLink to="/admin/usuarios">Usuários</NavLink>}
           {admin && <NavLink to="/admin/ofertas">Ofertas e promoções</NavLink>}
           {admin && <NavLink to="/admin/interessados">Interessados</NavLink>}
@@ -191,7 +191,7 @@ export function Usuarios() {
         <button className="btn btn-gold btn-sm" onClick={() => setForm(form && !form.id ? null : {})}>{form && !form.id ? "Fechar" : "+ Novo usuário"}</button>
       </Topo>
       <p style={{ color: "var(--muted)", marginBottom: "1rem", maxWidth: "70ch" }}>
-        <b>Administrador</b>: acesso total. <b>Técnico</b>: cadastra produtos e cuida dos pedidos (produção e entrega). <b>Usuário</b>: cliente da loja.
+        <b>Administrador</b>: acesso total. <b>Técnico</b>: cadastra produtos e categorias e cuida dos pedidos (produção e entrega). <b>Usuário</b>: cliente da loja.
       </p>
 
       {form && <FormUsuario key={form.id || "novo"} inicial={form} propria={form.id === usuario.id} fechar={() => setForm(null)}

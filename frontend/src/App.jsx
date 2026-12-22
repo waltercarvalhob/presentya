@@ -46,7 +46,7 @@ export default function App() {
         <Route path="pedidos" element={<Pedidos />} />
         <Route path="produtos" element={<Produtos />} />
         <Route path="nfc" element={<PlacasNfc />} />
-        <Route path="categorias" element={<Protegido perfis={ADMIN}><Categorias /></Protegido>} />
+        <Route path="categorias" element={<Categorias />} />
         <Route path="usuarios" element={<Protegido perfis={ADMIN}><Usuarios /></Protegido>} />
         <Route path="loja" element={<Protegido perfis={ADMIN}><DadosLoja /></Protegido>} />
         <Route path="ofertas" element={<Protegido perfis={ADMIN}><Divulgacao /></Protegido>} />

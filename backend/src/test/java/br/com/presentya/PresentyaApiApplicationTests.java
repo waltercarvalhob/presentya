@@ -135,6 +135,13 @@ class PresentyaApiApplicationTests {
         mvc.perform(post("/api/admin/usuarios").header("Authorization", tecnico)
                         .contentType(MediaType.APPLICATION_JSON).content(novo.replace("Tecnico@", "outro@")))
                 .andExpect(status().isForbidden());
+
+        // O técnico também cuida das categorias: cria, edita e exclui.
+        String cat = mvc.perform(post("/api/admin/categorias").header("Authorization", tecnico).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Categoria do Técnico\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/categorias/" + JsonPath.read(cat, "$.id"))
+                .header("Authorization", tecnico)).andExpect(status().isNoContent());
     }
 
     @Test
