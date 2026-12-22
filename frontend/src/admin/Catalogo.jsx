@@ -282,59 +282,196 @@ export function Produtos() {
   );
 }
 
+const NOVA = (paiId = "", ordem = 0) => ({ nome: "", paiId, ordem, ativo: true });
+const proximaOrdem = (irmas) => (irmas.length ? Math.max(...irmas.map((c) => c.ordem)) + 1 : 0);
+
+/**
+ * Categorias em duas abas: as principais (que aparecem no menu da loja) e as subcategorias de cada uma.
+ * Cada aba tem o próprio cadastro: criar, editar, ocultar e excluir.
+ */
 export function Categorias() {
   const { recarregar, toast } = useLoja();
-  const [lista, setLista] = useState([]);
-  const [d, setD] = useState({ nome: "", paiId: "", ordem: 0, ativo: true });
-  const carregar = () => api("/api/admin/categorias").then(setLista);
-  useEffect(() => { carregar(); }, []);
+  const [lista, setLista] = useState(null);
+  const [produtos, setProdutos] = useState([]);
+  const [aba, setAba] = useState("principais");
+  const [filtroPai, setFiltroPai] = useState("");
+  const [d, setD] = useState(NOVA());
+  const [salvando, setSalvando] = useState(false);
+
+  const carregar = () => api("/api/admin/categorias").then(setLista).catch((e) => { setLista([]); toast(e.message); });
+  useEffect(() => {
+    carregar();
+    api("/api/admin/produtos").then(setProdutos).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const principais = lista || [];
+  const qtdProdutos = useMemo(() => {
+    const m = new Map();
+    produtos.forEach((p) => p.categoriaId && m.set(p.categoriaId, (m.get(p.categoriaId) || 0) + 1));
+    return m;
+  }, [produtos]);
+  const subsDe = (paiId) => principais.find((c) => c.id === Number(paiId))?.filhas || [];
+  const nomePai = (paiId) => principais.find((c) => c.id === Number(paiId))?.nome || "";
+
+  const novaPrincipal = () => setD(NOVA("", proximaOrdem(principais)));
+  const novaSub = (paiId = filtroPai || principais[0]?.id || "") => setD(NOVA(String(paiId), proximaOrdem(subsDe(paiId))));
+  const trocarAba = (a) => { setAba(a); if (a === "principais") novaPrincipal(); else novaSub(); };
+  // Ao carregar a lista pela primeira vez, a ordem sugerida já vem preenchida.
+  useEffect(() => { if (lista && !d.id && !d.nome) aba === "principais" ? novaPrincipal() : novaSub(); }, [lista]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const subir = () => document.querySelector(".cat-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const editar = (c) => {
+    setAba(c.paiId ? "subcategorias" : "principais");
+    setD({ id: c.id, nome: c.nome, paiId: c.paiId ? String(c.paiId) : "", ordem: c.ordem, ativo: c.ativo });
+    setTimeout(subir, 0);
+  };
+  const cancelar = () => (aba === "principais" ? novaPrincipal() : novaSub(d.paiId));
 
   const salvar = async (e) => {
     e.preventDefault();
+    if (aba === "subcategorias" && !d.paiId) { toast("Escolha a categoria principal"); return; }
+    setSalvando(true);
     try {
-      const body = { ...d, paiId: d.paiId ? Number(d.paiId) : null, ordem: Number(d.ordem) || 0 };
+      const body = { nome: d.nome.trim(), paiId: aba === "subcategorias" ? Number(d.paiId) : null, ordem: Number(d.ordem) || 0, ativo: d.ativo };
       await api(d.id ? `/api/admin/categorias/${d.id}` : "/api/admin/categorias", { method: d.id ? "PUT" : "POST", body });
-      toast("Categoria salva"); setD({ nome: "", paiId: "", ordem: 0, ativo: true }); await carregar(); recarregar();
+      toast(d.id ? "Categoria atualizada" : aba === "principais" ? "Categoria principal criada" : "Subcategoria criada");
+      const pai = d.paiId;
+      const nova = await api("/api/admin/categorias");
+      setLista(nova);
+      recarregar();
+      if (aba === "principais") setD(NOVA("", proximaOrdem(nova)));
+      else setD(NOVA(pai, proximaOrdem(nova.find((c) => c.id === Number(pai))?.filhas || [])));
+    } catch (err) { toast(err.message); }
+    finally { setSalvando(false); }
+  };
+
+  const remover = async (c) => {
+    const subs = c.filhas?.length || 0, qtd = qtdProdutos.get(c.id) || 0;
+    if (subs || qtd) {
+      toast(`“${c.nome}” tem ${[subs && `${subs} subcategoria(s)`, qtd && `${qtd} produto(s)`].filter(Boolean).join(" e ")}. Mova antes de excluir, ou apenas oculte.`);
+      return;
+    }
+    if (!confirm(`Excluir a categoria “${c.nome}”?`)) return;
+    try {
+      await api(`/api/admin/categorias/${c.id}`, { method: "DELETE" });
+      toast("Categoria excluída");
+      if (d.id === c.id) cancelar();
+      await carregar(); recarregar();
     } catch (err) { toast(err.message); }
   };
-  const remover = async (c) => {
-    if (!confirm(`Excluir a categoria “${c.nome}”?`)) return;
-    try { await api(`/api/admin/categorias/${c.id}`, { method: "DELETE" }); await carregar(); recarregar(); }
-    catch (err) { toast(err.message); }
+
+  const alternarVisivel = async (c) => {
+    try {
+      await api(`/api/admin/categorias/${c.id}`, { method: "PUT", body: { nome: c.nome, paiId: c.paiId || null, ordem: c.ordem, ativo: !c.ativo } });
+      toast(c.ativo ? "Categoria oculta na loja" : "Categoria visível na loja");
+      await carregar(); recarregar();
+    } catch (err) { toast(err.message); }
   };
-  const editar = (c) => setD({ id: c.id, nome: c.nome, paiId: c.paiId || "", ordem: c.ordem, ativo: c.ativo });
-  const linha = (c, sub) => (
-    <tr key={c.id} className={c.ativo ? "" : "off"}>
-      <td style={{ paddingLeft: sub ? "2.2rem" : undefined }}>{sub ? "↳ " : ""}<b>{c.nome}</b>{!c.ativo && <small> (oculta)</small>}</td>
-      <td><small>{c.slug}</small></td><td className="num">{c.ordem}</td>
-      <td><div className="acts"><button className="mini-btn" onClick={() => editar(c)}>Editar</button><button className="mini-btn danger" onClick={() => remover(c)}>Excluir</button></div></td>
-    </tr>
+
+  const verSubs = (c) => { setAba("subcategorias"); setFiltroPai(String(c.id)); novaSub(c.id); };
+
+  const acoes = (c) => (
+    <div className="acts">
+      <button className="mini-btn" onClick={() => editar(c)}>Editar</button>
+      <button className="mini-btn" onClick={() => alternarVisivel(c)}>{c.ativo ? "Ocultar" : "Mostrar"}</button>
+      <button className="mini-btn danger" onClick={() => remover(c)}>Excluir</button>
+    </div>
   );
+  const nomeCel = (c) => <><b>{c.nome}</b>{!c.ativo && <small className="status CANCELADO" style={{ marginLeft: ".4rem" }}>oculta</small>}</>;
+
+  const subsVisiveis = principais.filter((p) => !filtroPai || p.id === Number(filtroPai));
+  const principal = aba === "principais";
+
   return (
     <>
       <Topo titulo="Categorias" />
-      <form className="form" onSubmit={salvar} style={{ marginBottom: "1.4rem" }}>
-        <h3>{d.id ? "Editar categoria" : "Nova categoria"}</h3>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={principal} onClick={() => trocarAba("principais")}>Categorias principais ({principais.length})</button>
+        <button role="tab" aria-selected={!principal} onClick={() => trocarAba("subcategorias")}>
+          Subcategorias ({principais.reduce((t, c) => t + c.filhas.length, 0)})
+        </button>
+      </div>
+
+      <form className="form cat-form" onSubmit={salvar} style={{ marginBottom: "1.4rem" }}>
+        <h3>{d.id ? `Editar ${principal ? "categoria principal" : "subcategoria"}` : principal ? "Nova categoria principal" : "Nova subcategoria"}</h3>
+        <p style={{ color: "var(--muted)", margin: 0 }}>
+          {principal
+            ? "As categorias principais aparecem no menu da loja, na ordem abaixo (menor número primeiro)."
+            : "As subcategorias aparecem dentro da categoria principal escolhida."}
+        </p>
         <div className="row">
-          <label>Nome<input required maxLength={80} value={d.nome} onChange={(e) => setD({ ...d, nome: e.target.value })} /></label>
-          <label>Dentro de (opcional)<select value={d.paiId} onChange={(e) => setD({ ...d, paiId: e.target.value })}>
-            <option value="">— Categoria principal —</option>
-            {lista.filter((c) => c.id !== d.id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          </select></label>
-          <label>Ordem no menu<input type="number" value={d.ordem} onChange={(e) => setD({ ...d, ordem: e.target.value })} /></label>
-          <label className="switch" style={{ alignSelf: "end" }}><input type="checkbox" checked={d.ativo} onChange={(e) => setD({ ...d, ativo: e.target.checked })} /> Visível na loja</label>
+          {!principal && (
+            <label>Categoria principal
+              <select required value={d.paiId} onChange={(e) => setD({ ...d, paiId: e.target.value, ...(d.id ? {} : { ordem: proximaOrdem(subsDe(e.target.value)) }) })}>
+                <option value="" disabled>Escolha…</option>
+                {principais.filter((c) => c.id !== d.id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select>
+            </label>
+          )}
+          <label>Nome<input required maxLength={80} value={d.nome} placeholder={principal ? "Ex.: Para Ela" : "Ex.: Bolsas e Mochilas"}
+            onChange={(e) => setD({ ...d, nome: e.target.value })} /></label>
+          <label>Ordem no menu<input type="number" min={0} value={d.ordem} onChange={(e) => setD({ ...d, ordem: e.target.value })} /></label>
+          <label className="nfc-check" style={{ alignSelf: "end" }}>
+            <input type="checkbox" checked={d.ativo} onChange={(e) => setD({ ...d, ativo: e.target.checked })} /> Visível na loja
+          </label>
         </div>
-        <div style={{ display: "flex", gap: ".5rem" }}>
-          <button className="btn btn-gold btn-sm">Salvar</button>
-          {d.id && <button type="button" className="btn btn-line btn-sm" onClick={() => setD({ nome: "", paiId: "", ordem: 0, ativo: true })}>Cancelar</button>}
+        {d.nome.trim() && <small style={{ color: "var(--muted)" }}>
+          Na loja: {principal ? <b>{d.nome.trim()}</b> : <>{nomePai(d.paiId) || "…"} › <b>{d.nome.trim()}</b></>}
+        </small>}
+        <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+          <button className="btn btn-gold btn-sm" disabled={salvando}>{salvando ? "Salvando…" : d.id ? "Salvar alterações" : principal ? "Adicionar categoria principal" : "Adicionar subcategoria"}</button>
+          {d.id && <button type="button" className="btn btn-line btn-sm" onClick={cancelar}>Cancelar edição</button>}
         </div>
       </form>
-      <div className="tbl-wrap">
-        <table className="tbl">
-          <thead><tr><th>Categoria</th><th>Endereço</th><th className="num">Ordem</th><th /></tr></thead>
-          <tbody>{lista.flatMap((c) => [linha(c, false), ...c.filhas.map((f) => linha(f, true))])}</tbody>
-        </table>
-      </div>
+
+      {lista === null ? <p className="hand">Carregando…</p> : principal ? (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Categoria principal</th><th>Endereço</th><th className="num">Subcategorias</th><th className="num">Produtos</th><th className="num">Ordem</th><th /></tr></thead>
+            <tbody>
+              {principais.map((c) => (
+                <tr key={c.id} className={(c.ativo ? "" : "off") + (d.id === c.id ? " sel" : "")}>
+                  <td>{nomeCel(c)}</td>
+                  <td><small>{c.slug}</small></td>
+                  <td className="num"><button className="mini-btn" onClick={() => verSubs(c)} title="Ver e adicionar subcategorias">{c.filhas.length} ›</button></td>
+                  <td className="num">{qtdProdutos.get(c.id) || 0}</td>
+                  <td className="num">{c.ordem}</td>
+                  <td>{acoes(c)}</td>
+                </tr>
+              ))}
+              {!principais.length && <tr><td colSpan={6}>Nenhuma categoria ainda: cadastre a primeira acima.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+            <button className="chip" aria-pressed={!filtroPai} onClick={() => setFiltroPai("")}>Todas</button>
+            {principais.map((c) => (
+              <button key={c.id} className="chip" aria-pressed={filtroPai === String(c.id)}
+                onClick={() => { setFiltroPai(String(c.id)); if (!d.id) novaSub(c.id); }}>{c.nome} ({c.filhas.length})</button>
+            ))}
+          </div>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Subcategoria</th><th>Categoria principal</th><th>Endereço</th><th className="num">Produtos</th><th className="num">Ordem</th><th /></tr></thead>
+              <tbody>
+                {subsVisiveis.flatMap((p) => p.filhas.map((c) => (
+                  <tr key={c.id} className={(c.ativo ? "" : "off") + (d.id === c.id ? " sel" : "")}>
+                    <td>{nomeCel(c)}</td>
+                    <td>{p.nome}</td>
+                    <td><small>{c.slug}</small></td>
+                    <td className="num">{qtdProdutos.get(c.id) || 0}</td>
+                    <td className="num">{c.ordem}</td>
+                    <td>{acoes(c)}</td>
+                  </tr>
+                )))}
+                {!subsVisiveis.some((p) => p.filhas.length) && <tr><td colSpan={6}>Nenhuma subcategoria aqui ainda: cadastre acima.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </>
   );
 }
