@@ -32,7 +32,7 @@ public class AdminPromocaoController {
         this.config = config;
     }
 
-    /** Situação do robô de ofertas no WhatsApp e no Telegram, com os links dos QR Codes. */
+    /** Situação do robô de ofertas no WhatsApp, com o link do QR Code. */
     @GetMapping("/canais")
     public Map<String, Object> canais() {
         return mensageiro.resumo(config.valor("whatsapp"));

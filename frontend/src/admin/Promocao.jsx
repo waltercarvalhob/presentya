@@ -26,14 +26,11 @@ export function QrOfertas({ tamanho = 560, className, link, rotulo = "da página
 }
 
 /**
- * QR Codes que o cartaz usa. O do WhatsApp faz o mesmo que a etiqueta NFC (sempre existe: sem o robô,
- * quem responde é a loja); o do Telegram entra quando o robô está ligado. Os dois passam pela página de
- * ofertas antes de abrir a conversa: ao voltar, a pessoa encontra o convite das notificações e o aviso de proximidade.
+ * QR Code que o cartaz usa: o mesmo destino da etiqueta NFC (a vitrine, onde a pessoa escolhe WhatsApp ou Instagram).
  */
-export function qrsDoCartaz(canais) {
+export function qrsDoCartaz() {
   const viaSite = (canal) => `${location.origin}/ofertas?origem=qr&abrir=${canal}`;
   const lista = [{ id: "whatsapp", nome: "WhatsApp", link: viaSite("whatsapp"), chamada: "Receba as ofertas no WhatsApp" }];
-  if (canais?.telegram?.ativo) lista.push({ id: "telegram", nome: "Telegram", link: viaSite("telegram"), chamada: "Receba no Telegram" });
   return lista;
 }
 
@@ -44,7 +41,7 @@ const baixar = async (link, nome) => {
   a.click();
 };
 
-/** Robô de ofertas: quem lê o QR manda uma mensagem e recebe as ofertas sozinho no WhatsApp ou no Telegram. */
+/** Robô de ofertas: quem lê o QR manda uma mensagem e recebe as ofertas sozinho no WhatsApp. */
 function Canais() {
   const { toast } = useLoja();
   const [c, setC] = useState(null);
@@ -56,9 +53,9 @@ function Canais() {
   const situacao = (ativo) => (ativo ? <span className="status PAGO">Ligado</span> : <span className="status AGUARDANDO_PAGAMENTO">Falta configurar</span>);
   return (
     <div className="form" style={{ maxWidth: 900, marginTop: "1.4rem" }}>
-      <h3>🤖 Robô de ofertas no WhatsApp e no Telegram</h3>
+      <h3>🤖 Robô de ofertas no WhatsApp</h3>
       <p style={{ color: "var(--muted)" }}>
-        A pessoa lê o QR Code, o WhatsApp (ou Telegram) abre com a mensagem pronta e ela só toca em <b>Enviar</b>.
+        A pessoa lê o QR Code, o WhatsApp abre com a mensagem pronta e ela só toca em <b>Enviar</b>.
         O robô responde <b>na hora</b> com as ofertas do dia (fotos e vídeos) e, daí em diante, <b>toda oferta nova chega sozinha</b>.
         Quem mandar <b>PARAR</b> sai da lista.
       </p>
@@ -74,14 +71,6 @@ function Canais() {
             <button type="button" className="btn btn-line btn-sm" onClick={() => copiar(linkNfc())}>Copiar link para NFC</button>
             <Link className="btn btn-gold btn-sm" to="/admin/nfc?destino=vitrine">Gravar etiqueta NFC</Link>
           </div>
-        </div>
-        <div className="canal">
-          <div className="canal-topo"><b>Telegram</b>{situacao(c.telegram.ativo)}</div>
-          {c.telegram.ativo ? <>
-            <QrOfertas tamanho={180} className="qr-img" link={c.telegram.link} rotulo="do Telegram" />
-            <small>@{c.telegram.bot} · {c.telegram.contatos} contato(s) recebendo</small>
-            <button type="button" className="btn btn-line btn-sm" onClick={() => baixar(c.telegram.link, "presentya-qr-telegram.png")}>Baixar QR</button>
-          </> : <small>Gratuito e pronto em 2 minutos: veja “Como ligar” abaixo.</small>}
         </div>
       </div>
       {c.ultimoEnvio && <small>Último envio do robô: {c.ultimoEnvio.endsWith(" OK") ? "✅ entregue" : "⚠️ " + c.ultimoEnvio.replace(/^\S+ /, "")}</small>}
@@ -101,8 +90,6 @@ function Canais() {
       <details>
         <summary><b>Como ligar</b></summary>
         <div className="como-ligar">
-          <p><b>Telegram (gratuito, 2 minutos):</b> no Telegram, abra <b>@BotFather</b> → <code>/newbot</code> → dê o nome “PresentYá Ofertas” e um usuário terminado em “bot”.
-            Copie o token que ele mandar e, no Render (serviço <i>presentya-api</i> → Environment), crie <code>TELEGRAM_BOT_TOKEN</code> com esse valor. Pronto: o servidor reinicia e liga sozinho.</p>
           <p><b>WhatsApp (API oficial da Meta):</b> em developers.facebook.com crie um app do tipo <i>Business</i> com o produto <i>WhatsApp</i> e cadastre o número da loja.
             No Render crie <code>WHATSAPP_TOKEN</code> (token permanente de usuário do sistema), <code>WHATSAPP_PHONE_NUMBER_ID</code>, <code>WHATSAPP_APP_SECRET</code> (Configurações do app → Básico)
             e <code>WHATSAPP_VERIFY_TOKEN</code> (uma senha que você inventa). No painel do WhatsApp → Configuração → Webhook, use a URL <code>https://presentya-api.onrender.com/api/whatsapp/webhook</code>,
@@ -320,7 +307,7 @@ function Notificacoes() {
             O que acontecer fora desse horário fica na fila e sai assim que o horário abrir.
             A resposta do robô a quem acabou de chamar e o botão “Enviar agora” não esperam.</small>
           <label className="aceite"><input type="checkbox" checked={diario.ativo} onChange={(e) => salvarDiario({ ...diario, ativo: e.target.checked })} />
-            <span><b>Envio diário automático</b>: todo dia, no início do horário, manda sozinho as ofertas do dia e os produtos em promoção para todos (notificação, WhatsApp e Telegram).</span></label>
+            <span><b>Envio diário automático</b>: todo dia, no início do horário, manda sozinho as ofertas do dia e os produtos em promoção para todos (notificação e WhatsApp).</span></label>
           <small>{diario.ultimo ? `Último envio diário: ${dataCurta(diario.ultimo)}.` : "Ainda não houve envio diário."} Dias sem oferta ativa nem produto em promoção não mandam nada.
             No plano gratuito o servidor dorme sem visitas: se estiver dormindo no horário, envia assim que acordar, se ainda estiver dentro desse intervalo.
             Para pontualidade, cadastre em cron-job.org (grátis) uma chamada a cada 10 minutos para https://presentya-api.onrender.com/api/status.</small>
@@ -362,8 +349,8 @@ function FormOferta({ inicial, salvo }) {
         <label className="aceite"><input type="checkbox" checked={d.ativo} onChange={(e) => setD({ ...d, ativo: e.target.checked })} /><span>Mostrar na página de ofertas</span></label>
       </div>
       {d.ativo && !(inicial.id && inicial.ativo) && <small>{agendada(d)
-        ? `Agendada: em ${dataHoraCurta(d.iniciaEm)} ela entra no ar e vai sozinha para todos (notificação, WhatsApp e Telegram).`
-        : "Ao salvar, todos recebem esta oferta (notificação, WhatsApp e Telegram). Fora do horário de envio, ela sai quando o horário abrir."}</small>}
+        ? `Agendada: em ${dataHoraCurta(d.iniciaEm)} ela entra no ar e vai sozinha para todos (notificação e WhatsApp).`
+        : "Ao salvar, todos recebem esta oferta (notificação e WhatsApp). Fora do horário de envio, ela sai quando o horário abrir."}</small>}
       <button className="btn btn-gold" disabled={enviando}>{enviando ? "Salvando…" : "Salvar oferta"}</button>
     </form>
   );
@@ -506,7 +493,7 @@ export function Cartaz() {
   const [nfc, setNfc] = useState(true);
   useEffect(() => {
     api("/api/ofertas").then(setOfertas).catch(() => {});
-    api("/api/admin/canais").then((c) => setQrs(qrsDoCartaz(c))).catch(() => setQrs(qrsDoCartaz(null)));
+    api("/api/admin/canais").then((c) => setQrs(qrsDoCartaz())).catch(() => setQrs(qrsDoCartaz()));
   }, []);
   if (!qrs) return <p className="hand" style={{ padding: "2rem" }}>Carregando…</p>;
   const mostrar = escolha === "todos" ? qrs : qrs.filter((q) => q.id === escolha);
@@ -516,7 +503,7 @@ export function Cartaz() {
         <button className="btn btn-gold" onClick={() => print()}>Imprimir</button>
         {qrs.length > 1 && (
           <select value={escolha} onChange={(e) => setEscolha(e.target.value)} aria-label="QR Codes do cartaz">
-            <option value="todos">WhatsApp e Telegram</option>
+            <option value="todos">Todos</option>
             {qrs.map((q) => <option key={q.id} value={q.id}>Só {q.nome}</option>)}
           </select>
         )}

@@ -2,7 +2,6 @@ package br.com.presentya.web;
 
 import br.com.presentya.domain.ContatoMensageiro.Canal;
 import br.com.presentya.mensageiro.MensageiroService;
-import br.com.presentya.mensageiro.TelegramService;
 import br.com.presentya.mensageiro.WhatsappService;
 import br.com.presentya.service.ConfiguracaoService;
 import java.security.MessageDigest;
@@ -14,45 +13,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** Avisos (webhooks) do Telegram e do WhatsApp quando alguém manda mensagem para a loja. */
+/** Avisos (webhook) do WhatsApp quando alguém manda mensagem para a loja. */
 @RestController
 @RequestMapping("/api")
 public class MensageiroController {
     private final MensageiroService mensageiro;
-    private final TelegramService telegram;
     private final WhatsappService whatsapp;
     private final ConfiguracaoService config;
 
-    public MensageiroController(MensageiroService mensageiro, TelegramService telegram, WhatsappService whatsapp,
+    public MensageiroController(MensageiroService mensageiro, WhatsappService whatsapp,
                                 ConfiguracaoService config) {
         this.mensageiro = mensageiro;
-        this.telegram = telegram;
         this.whatsapp = whatsapp;
         this.config = config;
     }
 
-    /** Botões "Receber no WhatsApp/Telegram" da página de ofertas. */
+    /** Botão "Receber no WhatsApp" da vitrine e da página de ofertas. */
     @GetMapping("/canais")
     public Map<String, String> canais() {
         return mensageiro.links(config.valor("whatsapp"));
-    }
-
-    @PostMapping("/telegram/webhook")
-    public ResponseEntity<Void> telegram(@RequestHeader(value = "X-Telegram-Bot-Api-Secret-Token", required = false) String segredo,
-                                         @RequestBody Map<String, Object> aviso) {
-        if (!telegram.ativo() || segredo == null || !MessageDigest.isEqual(segredo.getBytes(StandardCharsets.UTF_8),
-                telegram.segredoWebhook().getBytes(StandardCharsets.UTF_8))) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        if (aviso.get("message") instanceof Map<?, ?> msg && msg.get("chat") instanceof Map<?, ?> chat && chat.get("id") != null) {
-            String texto = msg.get("text") == null ? "" : msg.get("text").toString().strip();
-            String nome = msg.get("from") instanceof Map<?, ?> de && de.get("first_name") != null ? de.get("first_name").toString() : null;
-            // "/start qrcode" = veio do QR Code da vitrine; outras mensagens também reenviam as ofertas.
-            String origem = texto.startsWith("/start") ? (texto.contains("qrcode") ? "qrcode" : "telegram") : "telegram";
-            String comando = texto.startsWith("/start") ? "" : texto;
-            mensageiro.recebido(Canal.TELEGRAM, new java.math.BigDecimal(chat.get("id").toString()).toPlainString(), nome, comando, origem);
-        }
-        return ResponseEntity.ok().build();
     }
 
     /** Verificação que a Meta faz ao cadastrar o webhook (devolve o "challenge"). */

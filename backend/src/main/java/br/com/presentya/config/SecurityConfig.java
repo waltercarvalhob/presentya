@@ -77,8 +77,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/produtos/**", "/api/categorias/**",
                         "/api/configuracoes", "/api/imagens/**", "/api/ofertas", "/api/push/chave", "/api/canais").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/interessados", "/api/push/inscricoes", "/api/push/cancelar").permitAll()
-                // Webhooks do robô: a autenticidade é conferida no controller (segredo do Telegram, assinatura da Meta).
-                .requestMatchers("/api/telegram/webhook", "/api/whatsapp/webhook").permitAll()
+                // Webhook do robô: a autenticidade é conferida no controller (assinatura da Meta).
+                .requestMatchers("/api/whatsapp/webhook").permitAll()
                 // Checkout e acompanhamento de pedido não exigem login (compra como convidado);
                 // "/meus" precisa vir antes do padrão abaixo para continuar exigindo login.
                 .requestMatchers(HttpMethod.GET, "/api/pedidos/meus").authenticated()

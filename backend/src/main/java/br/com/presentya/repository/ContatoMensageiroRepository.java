@@ -14,4 +14,7 @@ public interface ContatoMensageiroRepository extends JpaRepository<ContatoMensag
 
     @Transactional
     void deleteByCanalAndDestino(Canal canal, String destino);
+
+    @Transactional
+    long deleteByCanal(Canal canal);
 }
