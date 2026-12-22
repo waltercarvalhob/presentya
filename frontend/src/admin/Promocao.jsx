@@ -12,7 +12,7 @@ import { dataHora, waLink } from "../lib/util";
 /** Endereço que o QR Code abre: a página de ofertas deste mesmo site. */
 export const linkOfertas = () => `${location.origin}/ofertas?origem=qr`;
 /** Gravado na etiqueta NFC: encostou o celular, a página de ofertas abre na hora. */
-export const linkNfc = () => `${location.origin}/ofertas?origem=nfc&abrir=whatsapp`;
+export const linkNfc = () => `${location.origin}/vitrine?origem=nfc`;
 const local = () => ["localhost", "127.0.0.1"].includes(location.hostname);
 
 export function QrOfertas({ tamanho = 560, className, link, rotulo = "da página de ofertas" }) {
@@ -72,7 +72,7 @@ function Canais() {
           <div style={{ display: "flex", gap: ".4rem", flexWrap: "wrap" }}>
             <button type="button" className="btn btn-line btn-sm" onClick={() => baixar(c.whatsapp.link, "presentya-qr-whatsapp.png")}>Baixar QR</button>
             <button type="button" className="btn btn-line btn-sm" onClick={() => copiar(linkNfc())}>Copiar link para NFC</button>
-            <Link className="btn btn-gold btn-sm" to="/admin/nfc?destino=ofertas">Gravar etiqueta NFC</Link>
+            <Link className="btn btn-gold btn-sm" to="/admin/nfc?destino=vitrine">Gravar etiqueta NFC</Link>
           </div>
         </div>
         <div className="canal">
@@ -88,13 +88,13 @@ function Canais() {
       <details>
         <summary><b>Etiqueta NFC na vitrine (“encoste o celular”)</b></summary>
         <div className="como-ligar">
-          <p><b>Pelo próprio site:</b> no Chrome de um celular Android, abra <Link to="/admin/nfc?destino=ofertas">Placas NFC</Link>,
+          <p><b>Pelo próprio site:</b> no Chrome de um celular Android, abra <Link to="/admin/nfc?destino=vitrine">Placas NFC</Link>,
             toque em <i>Gravar na placa</i> e encoste a etiqueta. No iPhone, use o NFC Tools como abaixo.</p>
           <p>Compre etiquetas <b>NFC NTAG215</b> (uns R$ 2 a 5 cada). Instale o app gratuito <b>NFC Tools</b> no celular,
             toque em <i>Escrever → Adicionar registro → URL</i>, cole o link (botão “Copiar link para NFC” acima: <code>{linkNfc()}</code>),
             toque em <i>Escrever</i> e encoste a etiqueta. Cole-a do lado de dentro do vidro, atrás do círculo do cartaz.
-            Quem encostar o celular <b>cai direto no WhatsApp da loja com a mensagem pronta</b> (Android e iPhone XS ou mais novo):
-            só toca em Enviar e o robô responde sozinho com as ofertas. Ao voltar do WhatsApp, a página de ofertas está aberta.
+            Quem encostar o celular <b>abre a vitrine com os produtos da loja</b> (Android e iPhone XS ou mais novo) e escolhe
+            <b>Receber no WhatsApp</b> (o robô responde sozinho com as ofertas) ou <b>Seguir no Instagram</b>.
             Vidro muito grosso (mais de ~1 cm) pode impedir a leitura: teste antes.</p>
         </div>
       </details>

@@ -6,7 +6,7 @@ import Checkout from "./pages/Checkout";
 import Conta from "./pages/Conta";
 import Pedido, { PagamentoSimulado } from "./pages/Pedido";
 import { Cadastro, Entrar, Protegido } from "./pages/Auth";
-import Ofertas from "./pages/Ofertas";
+import Ofertas, { Vitrine } from "./pages/Ofertas";
 import Privacidade from "./pages/Privacidade";
 
 // O painel só é baixado por quem entra nele: a loja do cliente abre mais leve.
@@ -34,6 +34,7 @@ export default function App() {
         <Route path="cadastro" element={<Cadastro />} />
         <Route path="checkout" element={<Checkout />} />
         <Route path="ofertas" element={<Ofertas />} />
+        <Route path="vitrine" element={<Vitrine />} />
         <Route path="privacidade" element={<Privacidade />} />
         <Route path="minha-conta" element={<Protegido><Conta /></Protegido>} />
         <Route path="pedido/:codigo" element={<Pedido />} />

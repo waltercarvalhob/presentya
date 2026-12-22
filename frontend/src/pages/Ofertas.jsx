@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import ProductCard from "../components/ProductCard";
 import { Icon } from "../components/nav";
 import { api, imagemUrl } from "../lib/api";
@@ -91,17 +91,102 @@ function Destaques({ ofertas, wa }) {
 
 /** Página aberta pelo QR Code da vitrine: ofertas do dia, aviso de proximidade e cadastro para receber promoções. */
 export default function Ofertas() {
-  const { produtos, wa } = useLoja();
+  const [busca] = useSearchParams();
+  // Placas e etiquetas antigas (?abrir=whatsapp) agora param na vitrine, onde o cliente escolhe WhatsApp ou Instagram.
+  // Os botões da notificação mandam também o "t" e continuam indo direto.
+  if (busca.get("abrir") && !busca.get("t") && ["qr", "nfc"].includes(busca.get("origem"))) {
+    return <Navigate replace to={"/vitrine?origem=" + busca.get("origem")} />;
+  }
+  return <PaginaOfertas busca={busca} />;
+}
+
+const SAUDACAO = { qrcode: "Que bom que você escaneou!", nfc: "Que bom que você encostou!" };
+const origemDe = (busca) => ({ qr: "qrcode", nfc: "nfc" }[busca.get("origem")] || "site");
+
+/** Ofertas cadastradas no painel: carrossel com as que têm foto/vídeo e os cartões com cupom. */
+function ListaOfertas({ ofertas, novas, wa }) {
+  if (!ofertas?.length) return null;
+  return <>
+    <Destaques ofertas={ofertas.filter((o) => o.imagemUrl || o.videoUrl)} wa={wa} />
+    <div className="ofertas-grid">
+      {ofertas.map((o) => (
+        <article className={"oferta-card" + (novas.has(o.id) ? " nova" : "")} key={o.id}>
+          {novas.has(o.id) && <span className="flag new" style={{ justifySelf: "start" }}>Acabou de chegar!</span>}
+          <Midia o={o} className="oferta-midia" />
+          <h3>{o.titulo}</h3>
+          {o.descricao && <p>{o.descricao}</p>}
+          {o.cupom && <div className="cupom"><small>Cupom</small><b>{o.cupom}</b></div>}
+          <div className="oferta-pe">
+            {o.validaAte ? <small>Válida até {dataCurta(o.validaAte)}</small> : <span />}
+            <a className="btn btn-wa btn-sm" target="_blank" rel="noopener"
+              href={wa(`Olá, PresentYá! Quero aproveitar a oferta "${o.titulo}"${o.cupom ? ` (cupom ${o.cupom})` : ""}.`)}>Quero esta</a>
+          </div>
+        </article>
+      ))}
+    </div>
+  </>;
+}
+
+/**
+ * Vitrine das placas QR / NFC: todos os produtos da loja (promoções primeiro), as ofertas do dia e os botões
+ * para o cliente escolher WhatsApp ou Instagram. Não abre nada sozinha: a pessoa decide.
+ */
+export function Vitrine() {
+  const { produtos, categorias, wa } = useLoja();
   const [busca] = useSearchParams();
   const { ofertas, novas } = useOfertasAoVivo();
-  const origem = { qr: "qrcode", nfc: "nfc" }[busca.get("origem")] || "site";
+  const [cat, setCat] = useState(null);
+  const origem = origemDe(busca);
+  const ordenados = [...produtos].sort((a, b) => (b.old ? 1 : 0) - (a.old ? 1 : 0) || (b.pop || 0) - (a.pop || 0));
+  const comProduto = categorias.filter((c) => produtos.some((p) => p.categoriaId === c.id));
+  const lista = cat ? ordenados.filter((p) => p.categoriaId === cat) : ordenados;
+
+  return (
+    <section className="sec ofertas-pg">
+      <div className="wrap" style={{ display: "grid", gap: "2rem" }}>
+        <header style={{ display: "grid", gap: ".8rem" }}>
+          <span className="eyebrow">{SAUDACAO[origem] || "Vitrine da loja"}</span>
+          <h2>Produtos e ofertas da PresentYá</h2>
+          <p className="lead">Escolha o seu presente e fale com a gente pelo WhatsApp, ou siga no Instagram para ver as novidades.</p>
+        </header>
+
+        <ReceberNoCelular />
+
+        <AtivarNotificacoes origem={origem} />
+
+        <ListaOfertas ofertas={ofertas} novas={novas} wa={wa} />
+
+        {produtos.length > 0 ? (
+          <div style={{ display: "grid", gap: "1rem" }}>
+            <h3>Nossos produtos</h3>
+            {comProduto.length > 1 && (
+              <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
+                <button className="chip" aria-pressed={!cat} onClick={() => setCat(null)}>Todos</button>
+                {comProduto.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.nome}</button>)}
+              </div>
+            )}
+            <div className="grid">{lista.map((p, i) => <ProductCard key={p.id} p={p} i={i} />)}</div>
+          </div>
+        ) : <p className="hand">Carregando produtos…</p>}
+
+        <ReceberOfertas origem={origem} />
+      </div>
+    </section>
+  );
+}
+
+/** Página aberta pelas notificações e pelo site: ofertas do dia e produtos com desconto. */
+function PaginaOfertas({ busca }) {
+  const { produtos, wa } = useLoja();
+  const { ofertas, novas } = useOfertasAoVivo();
+  const origem = origemDe(busca);
   const emPromocao = produtos.filter((p) => p.old).sort((a, b) => b.old / b.price - a.old / a.price);
 
   return (
     <section className="sec ofertas-pg">
       <div className="wrap" style={{ display: "grid", gap: "2rem" }}>
         <header style={{ display: "grid", gap: ".8rem" }}>
-          <span className="eyebrow">{{ qrcode: "Que bom que você escaneou!", nfc: "Que bom que você encostou!" }[origem] || "Ofertas da loja"}</span>
+          <span className="eyebrow">{SAUDACAO[origem] || "Ofertas da loja"}</span>
           <h2>Ofertas e promoções da PresentYá</h2>
           <p className="lead">Aproveite enquanto durarem: mostre esta tela no caixa ou peça pelo WhatsApp.</p>
         </header>
@@ -112,26 +197,7 @@ export default function Ofertas() {
 
         <AvisoProximidade />
 
-        {ofertas && <Destaques ofertas={ofertas.filter((o) => o.imagemUrl || o.videoUrl)} wa={wa} />}
-
-        {ofertas === null ? <p className="hand">Carregando ofertas…</p> : ofertas.length > 0 && (
-          <div className="ofertas-grid">
-            {ofertas.map((o) => (
-              <article className={"oferta-card" + (novas.has(o.id) ? " nova" : "")} key={o.id}>
-                {novas.has(o.id) && <span className="flag new" style={{ justifySelf: "start" }}>Acabou de chegar!</span>}
-                <Midia o={o} className="oferta-midia" />
-                <h3>{o.titulo}</h3>
-                {o.descricao && <p>{o.descricao}</p>}
-                {o.cupom && <div className="cupom"><small>Cupom</small><b>{o.cupom}</b></div>}
-                <div className="oferta-pe">
-                  {o.validaAte ? <small>Válida até {dataCurta(o.validaAte)}</small> : <span />}
-                  <a className="btn btn-wa btn-sm" target="_blank" rel="noopener"
-                    href={wa(`Olá, PresentYá! Quero aproveitar a oferta "${o.titulo}"${o.cupom ? ` (cupom ${o.cupom})` : ""}.`)}>Quero esta</a>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+        {ofertas === null ? <p className="hand">Carregando ofertas…</p> : <ListaOfertas ofertas={ofertas} novas={novas} wa={wa} />}
 
         {emPromocao.length > 0 && (
           <div style={{ display: "grid", gap: "1rem" }}>
@@ -151,7 +217,7 @@ export default function Ofertas() {
 }
 
 /** Receber as próximas ofertas no WhatsApp ou no Telegram: o robô da loja responde sozinho. */
-function ReceberNoCelular({ abrir, vez }) {
+function ReceberNoCelular({ abrir = null, vez = "" }) {
   const { config } = useLoja();
   const instagram = (config.instagram || "").replace("@", "").trim();
   const [links, setLinks] = useState(null);
@@ -178,7 +244,7 @@ function ReceberNoCelular({ abrir, vez }) {
       <div className="receber-botoes">
         <a className="btn btn-wa" href={links.whatsapp} target="_blank" rel="noopener">{Icon.wa} Receber no WhatsApp</a>
         {links.telegram && <a className="btn btn-dark" href={links.telegram} target="_blank" rel="noopener">✈️ Receber no Telegram</a>}
-        {instagram && <a className="btn btn-line" href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener">📷 Seguir no Instagram</a>}
+        {instagram && <a className="btn btn-line" href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener">{Icon.insta} Seguir no Instagram</a>}
       </div>
     </div>
   );

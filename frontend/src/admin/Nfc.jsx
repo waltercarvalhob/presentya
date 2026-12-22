@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import QRCode from "qrcode";
 import { Topo } from "./Admin";
-import { linkNfc } from "./Promocao";
 import { useLoja } from "../lib/store";
 import { desenharPlaca } from "../lib/placa";
 import { waLink } from "../lib/util";
@@ -15,7 +14,7 @@ const ANDROID = /Android/.test(UA);
 const SUPORTA = "NDEFReader" in window;
 
 const DESTINOS = {
-  ofertas: "Página de ofertas (abre o WhatsApp sozinha, igual ao cartaz)",
+  vitrine: "Vitrine com os produtos da loja (o cliente escolhe WhatsApp ou Instagram)",
   notificacoes: "Ativar notificações de ofertas no celular",
   loja: "Loja virtual (página inicial)",
   clube: "Cadastro no Clube PresentYá",
@@ -27,7 +26,7 @@ const DESTINOS = {
 
 /** Frase grande impressa na placa de QR Code, conforme o destino. */
 const CHAMADAS = {
-  ofertas: "Receba as ofertas no WhatsApp e no Instagram",
+  vitrine: "Conheça nossos produtos e receba as ofertas",
   notificacoes: "Ative e receba nossas ofertas no celular",
   loja: "Conheça nossa loja virtual",
   clube: "Entre para o Clube PresentYá",
@@ -41,7 +40,7 @@ const CHAMADAS = {
 function montarLink(f, config, meio = "nfc") {
   const origem = `utm_source=${meio}&utm_medium=placa&utm_campaign=` + encodeURIComponent(f.local.trim() || "loja");
   switch (f.destino) {
-    case "ofertas": return linkNfc().replace(location.origin, SITE).replace("origem=nfc", "origem=" + meio);
+    case "vitrine": return `${SITE}/vitrine?origem=${meio}`;
     case "notificacoes": return `${SITE}/ofertas?origem=${meio}`;
     case "loja": return `${SITE}/?${origem}`;
     case "clube": return `${SITE}/cadastro?${origem}`;
@@ -74,7 +73,7 @@ export function PlacasNfc() {
   const { config, toast } = useLoja();
   const [sp] = useSearchParams();
   const [f, setF] = useState({
-    destino: DESTINOS[sp.get("destino")] ? sp.get("destino") : "ofertas",
+    destino: DESTINOS[sp.get("destino")] ? sp.get("destino") : "vitrine",
     local: sp.get("local") ?? "balcao",
     msg: sp.get("msg") ?? "Oi! Vim pela placa da loja PresentYá",
     link: sp.get("link") ?? "",
