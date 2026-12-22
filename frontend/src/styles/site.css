@@ -797,3 +797,4 @@ button.showcase:focus-visible,button.orbit:focus-visible,button.show-label:focus
 .nfc-placa{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}
 .nfc-placa .nfc-qr{background:#fff}
 .nfc details summary{cursor:pointer;font-weight:600}
+.nfc-passos{margin:0;padding-left:1.3rem;display:grid;gap:.55rem}

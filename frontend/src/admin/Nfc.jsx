@@ -190,10 +190,10 @@ export function PlacasNfc() {
           <div className="form">
             <h3>2. Imprimir a placa</h3>
             <label className="nfc-check"><input type="checkbox" checked={comNfc} onChange={(e) => setComNfc(e.target.checked)} />
-              <span><b>Placa combinada: QR Code + adesivo NFC atrás</b> (recomendado) — o cliente <b>encosta o celular</b> ou <b>aponta a câmera</b>.</span></label>
+              <span><b>Placa combinada: QR Code + adesivo NFC atrás</b> (recomendado) — o cliente <b>encosta o celular no círculo</b> ou <b>aponta a câmera</b> para o código.</span></label>
             <p style={{ color: "var(--muted)" }}>
               {comNfc
-                ? <>Papel impresso sozinho não é sentido ao encostar: quem faz isso é o <b>chip NFC</b>. Cole um adesivo NFC (NTAG213, R$ 1–3 cada) <b>atrás do QR Code</b> e grave-o no passo 3. Os dois abrem o mesmo destino.</>
+                ? <>Papel impresso sozinho não é sentido ao encostar: quem faz isso é o <b>chip NFC</b>. A placa traz o círculo <b>“Encoste aqui”</b>: o adesivo NFC (NTAG213, R$ 1–3 cada) vai colado <b>atrás desse círculo</b> — veja o passo 4. Os dois abrem o mesmo destino.</>
                 : <>Só QR Code: funciona em qualquer celular (Android e iPhone) apontando a câmera.</>}
             </p>
             <div className="nfc-placa">
@@ -203,7 +203,7 @@ export function PlacasNfc() {
                 <b>{CHAMADAS[f.destino]}</b>
                 <button type="button" className="btn btn-gold" disabled={!placa} onClick={imprimirPlaca}>🖨️ Imprimir placa (10 × 15 cm)</button>
                 {placa && <a className="btn btn-line" href={placa} download={`placa-presentya-${f.destino}.png`}>⬇️ Baixar placa (imagem PNG)</a>}
-                <small>Imprima em papel firme ou adesivo e cole no balcão, na vitrine ou na embalagem. Quanto maior, de mais longe a câmera lê.</small>
+                <small>Imprima em papel firme ou adesivo e cole no balcão, na vitrine ou na embalagem. Quanto maior, de mais longe a câmera lê.{comNfc && <> Imprima no tamanho real (100%, sem “ajustar à página”) para o círculo ficar do tamanho do adesivo.</>}</small>
               </div>
             </div>
           </div>
@@ -211,7 +211,7 @@ export function PlacasNfc() {
 
         <div className="form">
           <h3>3. {comNfc ? "Gravar o adesivo NFC da placa" : "Placa NFC (opcional)"}</h3>
-          {comNfc && <p style={{ color: "var(--muted)" }}>Grave o adesivo e depois cole-o atrás do QR Code impresso. Teste encostando um celular no código.</p>}
+          {comNfc && <p style={{ color: "var(--muted)" }}>Grave o adesivo <b>antes</b> de colar (é mais fácil) e depois cole-o atrás do círculo “Encoste aqui”, como no passo 4.</p>}
           {SUPORTA ? (
             <>
               <label className="nfc-check"><input type="checkbox" checked={bloquear} onChange={(e) => setBloquear(e.target.checked)} disabled={ocupado} />
@@ -240,6 +240,21 @@ export function PlacasNfc() {
             </details>
           )}
         </div>
+        {comNfc && (
+          <div className="form">
+            <h3>4. Como colocar o adesivo NFC na placa</h3>
+            <ol className="nfc-passos">
+              <li><b>Grave e teste o adesivo antes de colar</b> (passo 3): encoste um celular nele e veja a página abrir.</li>
+              <li>Vire a placa impressa e coloque-a <b>contra a luz</b> (janela ou lanterna do celular): o círculo “Encoste aqui” aparece pelo verso. Marque o contorno a lápis.</li>
+              <li>Cole o adesivo <b>no verso, centralizado nesse contorno</b>, com a face lisa virada para o papel. Alise com o dedo, sem dobrar: dobrar ou amassar quebra a antena.</li>
+              <li>Fixe a placa com o <b>verso encostado numa superfície que não seja metal</b> (vidro, madeira, MDF, acrílico, papelão). Metal embaixo do adesivo bloqueia o NFC — se a base for metálica, ponha antes um calço de EVA ou papelão de 5 mm ou mais.</li>
+              <li>Na vitrine, cole a placa <b>do lado de dentro do vidro</b> com a frente virada para a rua: o NFC atravessa vidro de até ~1 cm.</li>
+              <li>Deixe o círculo <b>a uma altura fácil de alcançar</b> (de 1,0 m a 1,4 m do chão) e longe de outros adesivos NFC (pelo menos 10 cm).</li>
+              <li>Para durar mais, <b>plastifique</b> ou use um porta-placa de acrílico: o NFC funciona através de 2–3 mm de plástico.</li>
+              <li>Teste final com um <b>Android</b> (encoste o meio das costas no círculo) e um <b>iPhone</b> (encoste a parte de cima), com a tela desbloqueada.</li>
+            </ol>
+          </div>
+        )}
       </div>
     </>
   );

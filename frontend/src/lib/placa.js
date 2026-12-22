@@ -4,8 +4,17 @@ import QRCode from "qrcode";
 const MM = 300 / 25.4;
 const mm = (v) => v * MM;
 const LARGURA = 100, ALTURA = 150;
-const QR = { x: 15, y: 50, lado: 70, borda: 3 };
 const AMARELO = "#F2C200", PRETO = "#111111";
+const BORDA_QR = 3;
+
+/** Só QR Code: código grande no meio. Com NFC: código menor e, embaixo, o círculo onde o adesivo vai colado atrás. */
+const LAYOUT = {
+  qr: { qr: { x: 15, y: 50, lado: 70 } },
+  nfc: { qr: { x: 21, y: 45, lado: 58 }, alvo: { x: 24, y: 126.5, raio: 14 } },
+};
+
+/** Posição do círculo do NFC na placa (mm, a partir do canto de cima à esquerda, olhando de frente). */
+export const ALVO_NFC = LAYOUT.nfc.alvo;
 
 function quebrarLinhas(ctx, texto, max) {
   const linhas = [];
@@ -18,34 +27,45 @@ function quebrarLinhas(ctx, texto, max) {
   return [...linhas, atual];
 }
 
-function caixa(ctx, x, y, lado, raio) {
+function retangulo(ctx, x, y, w, h, raio) {
   ctx.beginPath();
   ctx.moveTo(x + raio, y);
-  ctx.arcTo(x + lado, y, x + lado, y + lado, raio);
-  ctx.arcTo(x + lado, y + lado, x, y + lado, raio);
-  ctx.arcTo(x, y + lado, x, y, raio);
-  ctx.arcTo(x, y, x + lado, y, raio);
+  ctx.arcTo(x + w, y, x + w, y + h, raio);
+  ctx.arcTo(x + w, y + h, x, y + h, raio);
+  ctx.arcTo(x, y + h, x, y, raio);
+  ctx.arcTo(x, y, x + w, y, raio);
   ctx.closePath();
 }
 
-/** Selo NFC centrado logo fora do canto do fundo branco: não pode encostar nos quadrados do QR. */
-function selo(ctx) {
-  ctx.save();
-  ctx.translate(mm(QR.x + QR.lado + 1), mm(QR.y - 1));
-  ctx.beginPath(); ctx.arc(0, 0, mm(7.5), 0, Math.PI * 2); ctx.fillStyle = AMARELO; ctx.fill();
-  ctx.beginPath(); ctx.arc(0, 0, mm(6.5), 0, Math.PI * 2); ctx.fillStyle = PRETO; ctx.fill();
-  ctx.strokeStyle = AMARELO; ctx.lineWidth = mm(0.85); ctx.lineCap = "round";
-  for (const raio of [1.8, 3.8, 5.8]) {
-    ctx.beginPath(); ctx.arc(mm(-3), 0, mm(raio), -Math.PI / 4, Math.PI / 4); ctx.stroke();
+function ondas(ctx, cx, cy, escala, cor) {
+  ctx.strokeStyle = cor; ctx.lineWidth = mm(0.95 * escala); ctx.lineCap = "round";
+  for (const raio of [2, 4.2, 6.4]) {
+    ctx.beginPath(); ctx.arc(mm(cx - 3.2 * escala), mm(cy), mm(raio * escala), -Math.PI / 4, Math.PI / 4); ctx.stroke();
   }
-  ctx.restore();
 }
 
-/** Desenha a placa completa (marca, chamada, QR Code e legenda) e devolve um PNG em data URL. */
+/** Faixa "Encoste aqui": círculo tracejado do tamanho do adesivo (até 28 mm) e o texto ao lado. */
+function areaNfc(ctx, fonte) {
+  const { x, y, raio } = ALVO_NFC;
+  ctx.fillStyle = "#fff"; retangulo(ctx, mm(7), mm(y - 17), mm(86), mm(34), mm(6)); ctx.fill();
+  ctx.beginPath(); ctx.arc(mm(x), mm(y), mm(raio), 0, Math.PI * 2); ctx.fillStyle = AMARELO; ctx.fill();
+  ctx.setLineDash([mm(2), mm(1.4)]); ctx.lineWidth = mm(0.7); ctx.strokeStyle = PRETO; ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(mm(x), mm(y), mm(8.5), 0, Math.PI * 2); ctx.fillStyle = PRETO; ctx.fill();
+  ondas(ctx, x + 0.6, y, 1, AMARELO);
+
+  ctx.fillStyle = PRETO; ctx.textAlign = "left";
+  fonte(700, 6); ctx.fillText("ENCOSTE", mm(42), mm(y - 4.5));
+  ctx.fillText("AQUI", mm(42), mm(y + 2.3));
+  fonte(600, 3.2); ctx.fillText("a parte de trás do celular", mm(42), mm(y + 8.4));
+  ctx.textAlign = "center";
+}
+
+/** Desenha a placa completa (marca, chamada, QR Code e área do NFC) e devolve um PNG em data URL. */
 export async function desenharPlaca({ link, chamada, comNfc }) {
+  const { qr: Q } = comNfc ? LAYOUT.nfc : LAYOUT.qr;
   const qr = document.createElement("canvas");
   await Promise.all([
-    QRCode.toCanvas(qr, link, { width: Math.round(mm(QR.lado - 2 * QR.borda)), margin: 2, errorCorrectionLevel: "M" }),
+    QRCode.toCanvas(qr, link, { width: Math.round(mm(Q.lado - 2 * BORDA_QR)), margin: 2, errorCorrectionLevel: "M" }),
     document.fonts.load("700 40px Poppins", "Áá").catch(() => {}),
     document.fonts.load("600 40px Poppins", "Áá").catch(() => {}),
   ]);
@@ -61,16 +81,20 @@ export async function desenharPlaca({ link, chamada, comNfc }) {
   fonte(700, 13); ctx.fillText("presentYá", meio, mm(19));
   fonte(600, 3); ctx.fillText("ESTILO • CRIATIVIDADE", meio, mm(25.5));
 
-  fonte(700, 6.2);
-  const linhas = quebrarLinhas(ctx, chamada, mm(74));
-  linhas.forEach((l, i) => ctx.fillText(l, meio, mm(38.5 + (i - (linhas.length - 1) / 2) * 7.4)));
+  fonte(700, comNfc ? 5.6 : 6.2);
+  const linhas = quebrarLinhas(ctx, chamada, mm(78));
+  const centro = comNfc ? 36.5 : 38.5, passo = comNfc ? 6.6 : 7.4;
+  linhas.forEach((l, i) => ctx.fillText(l, meio, mm(centro + (i - (linhas.length - 1) / 2) * passo)));
 
-  ctx.fillStyle = "#fff"; caixa(ctx, mm(QR.x), mm(QR.y), mm(QR.lado), mm(5)); ctx.fill();
-  ctx.drawImage(qr, Math.round(mm(QR.x + QR.borda)), Math.round(mm(QR.y + QR.borda)));
-  if (comNfc) selo(ctx);
+  ctx.fillStyle = "#fff"; retangulo(ctx, mm(Q.x), mm(Q.y), mm(Q.lado), mm(Q.lado), mm(5)); ctx.fill();
+  ctx.drawImage(qr, Math.round(mm(Q.x + BORDA_QR)), Math.round(mm(Q.y + BORDA_QR)));
 
-  ctx.fillStyle = PRETO; fonte(600, 3.8);
-  const legenda = comNfc ? ["Encoste o celular no código", "ou aponte a câmera"] : ["Aponte a câmera do celular para o código"];
-  legenda.forEach((l, i) => ctx.fillText(l, meio, mm(131 + i * 5.6)));
+  ctx.fillStyle = PRETO;
+  if (comNfc) {
+    fonte(600, 3.3); ctx.fillText("Aponte a câmera para o código", meio, mm(Q.y + Q.lado + 4.6));
+    areaNfc(ctx, fonte);
+  } else {
+    fonte(600, 3.8); ctx.fillText("Aponte a câmera do celular para o código", meio, mm(131));
+  }
   return tela.toDataURL("image/png");
 }
