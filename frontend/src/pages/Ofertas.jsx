@@ -106,7 +106,7 @@ export default function Ofertas() {
           <p className="lead">Aproveite enquanto durarem: mostre esta tela no caixa ou peça pelo WhatsApp.</p>
         </header>
 
-        <ReceberNoCelular abrir={busca.get("abrir")} />
+        <ReceberNoCelular abrir={busca.get("abrir")} vez={busca.get("t") || ""} />
 
         <AtivarNotificacoes origem={origem} />
 
@@ -151,24 +151,26 @@ export default function Ofertas() {
 }
 
 /** Receber as próximas ofertas no WhatsApp ou no Telegram: o robô da loja responde sozinho. */
-function ReceberNoCelular({ abrir }) {
+function ReceberNoCelular({ abrir, vez }) {
   const { config } = useLoja();
   const instagram = (config.instagram || "").replace("@", "").trim();
   const [links, setLinks] = useState(null);
   const [abrindo, setAbrindo] = useState(false);
   useEffect(() => { api("/api/canais").then(setLinks).catch(() => {}); }, []);
-  // Etiqueta NFC / QR com ?abrir=whatsapp: vai direto para a conversa (uma vez por visita, para o "voltar" funcionar).
+  // Etiqueta NFC / QR com ?abrir=whatsapp, ou botão da notificação (?abrir=whatsapp|instagram&t=…): vai direto
+  // para a conversa ou o perfil (uma vez por toque, para o "voltar" funcionar).
   useEffect(() => {
-    const destino = links?.[abrir];
+    const destino = abrir === "instagram" ? (instagram ? `https://instagram.com/${instagram}` : null) : links?.[abrir];
     if (!destino) return;
-    try { if (sessionStorage.getItem("py-abriu-" + abrir)) return; sessionStorage.setItem("py-abriu-" + abrir, "1"); } catch { /* sem storage */ }
+    const chave = "py-abriu-" + abrir + vez;
+    try { if (sessionStorage.getItem(chave)) return; sessionStorage.setItem(chave, "1"); } catch { /* sem storage */ }
     setAbrindo(true);
     location.href = destino;
-  }, [links, abrir]);
+  }, [links, abrir, vez, instagram]);
   if (!links?.whatsapp) return null;
   return (
     <div className="receber-card">
-      {abrindo && <p style={{ flexBasis: "100%" }}><b>Abrindo o {abrir === "telegram" ? "Telegram" : "WhatsApp"}…</b> Se não abrir, toque no botão abaixo.</p>}
+      {abrindo && <p style={{ flexBasis: "100%" }}><b>Abrindo o {{ telegram: "Telegram", instagram: "Instagram" }[abrir] || "WhatsApp"}…</b> Se não abrir, toque no botão abaixo.</p>}
       <div>
         <b>📲 Quer receber as próximas ofertas?</b>
         <p>Toque no botão e depois em <b>Enviar</b>: a PresentYá responde na hora com as ofertas, e as novas chegam sozinhas.{instagram && <> No Instagram, siga <b>@{instagram}</b> para ver as ofertas no seu feed.</>}</p>

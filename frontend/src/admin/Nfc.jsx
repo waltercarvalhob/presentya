@@ -175,6 +175,9 @@ export function PlacasNfc() {
               <label>Onde a placa vai ficar<input {...campo("local")} placeholder="balcao, vitrine, embalagem…" maxLength={40} disabled={ocupado} />
                 <small>Serve para saber de qual placa veio cada visita.</small></label>
             )}
+            {f.destino === "notificacoes" && (
+              <small style={{ flexBasis: "100%" }}>Quem ativar recebe as ofertas como notificação, com os botões <b>💬 WhatsApp</b> e <b>📷 Instagram</b> para ir direto à conversa ou ao perfil da loja (no iPhone a notificação chega sem os botões: tocar nela abre as ofertas).</small>
+            )}
             {f.destino === "whatsapp" && (
               <label>Mensagem que já vem escrita<input {...campo("msg")} maxLength={200} disabled={ocupado} /></label>
             )}
